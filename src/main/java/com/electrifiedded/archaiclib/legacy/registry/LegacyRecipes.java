@@ -33,6 +33,13 @@ public final class LegacyRecipes {
         return r;
     }
 
+    /** 1.7 {`@code GameRegistry.addRecipe(IRecipe)}`: custom recipe classes, registered under an automatic name. */
+    public static IRecipe addRecipe(IRecipe recipe) {
+        if (recipe.getRegistryName() == null) recipe.setRegistryName(nextName(recipe.getRecipeOutput()));
+        ForgeRegistries.RECIPES.register(recipe);
+        return recipe;
+    }
+
     public static IRecipe addShapelessRecipe(ItemStack output, Object... ingredients) {
         ResourceLocation name = nextName(output);
         IRecipe r = new ShapelessOreRecipe(name, output, ingredients).setRegistryName(name);

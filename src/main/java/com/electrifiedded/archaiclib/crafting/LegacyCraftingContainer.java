@@ -35,30 +35,46 @@ public class LegacyCraftingContainer extends Container {
     /** Same, with an explicit hotbar row y. */
     public LegacyCraftingContainer(InventoryPlayer inv, World world, BlockPos pos, Block block, LegacyCraftingManager manager, int size,
                                    int resultX, int resultY, int gridX, int gridY, int invX, int invY, int hotbarY) {
-        this.craftMatrix = new InventoryCrafting(this, size, size);
+        this(inv, world, pos, block, manager, size, size, resultX, resultY, gridX, gridY, invX, invY, hotbarY);
+    }
+
+    /** Rectangular grid ({@code width} columns x {@code height} rows, e.g. the 3x6 Extended Workbench). @since 1.53.0 */
+    public LegacyCraftingContainer(InventoryPlayer inv, World world, BlockPos pos, Block block, LegacyCraftingManager manager, int width, int height,
+                                   int resultX, int resultY, int gridX, int gridY, int invX, int invY, int hotbarY) {
+        this.craftMatrix = new InventoryCrafting(this, width, height);
         this.world = world;
         this.pos = pos;
         this.block = block;
         this.player = inv.player;
         this.manager = manager;
-        this.gridSlots = size * size;
+        this.gridSlots = width * height;
         addSlotToContainer(new SlotCrafting(inv.player, craftMatrix, craftResult, 0, resultX, resultY));
-        for (int r = 0; r < size; r++)
-            for (int c = 0; c < size; c++) addSlotToContainer(new Slot(craftMatrix, c + r * size, gridX + c * 18, gridY + r * 18));
+        for (int r = 0; r < height; r++)
+            for (int c = 0; c < width; c++) addSlotToContainer(new Slot(craftMatrix, c + r * width, gridX + c * 18, gridY + r * 18));
         for (int r = 0; r < 3; r++)
             for (int c = 0; c < 9; c++) addSlotToContainer(new Slot(inv, c + r * 9 + 9, invX + c * 18, invY + r * 18));
         for (int c = 0; c < 9; c++) addSlotToContainer(new Slot(inv, c, invX + c * 18, hotbarY));
         onCraftMatrixChanged(craftMatrix);
     }
 
+    /** The crafting result for the current grid; override for custom fallbacks. @since 1.53.0 */
+    protected ItemStack computeResult(World world) {
+        if (manager == null) {
+            IRecipe r = CraftingManager.findMatchingRecipe(craftMatrix, world);
+            return r == null ? ItemStack.EMPTY : r.getCraftingResult(craftMatrix);
+        }
+        return manager.findMatchingRecipe(craftMatrix, world);
+    }
+
+    /** Whether the workbench still exists at {@code pos}; override for multiblock benches. @since 1.53.0 */
+    protected boolean isBenchValid(World world, BlockPos pos) {
+        return world.getBlockState(pos).getBlock() == block;
+    }
+
     @Override
     public void onCraftMatrixChanged(IInventory in) {
         if (world.isRemote) return;
-        ItemStack out;
-        if (manager == null) {
-            IRecipe r = CraftingManager.findMatchingRecipe(craftMatrix, world);
-            out = r == null ? ItemStack.EMPTY : r.getCraftingResult(craftMatrix);
-        } else out = manager.findMatchingRecipe(craftMatrix, world);
+        ItemStack out = computeResult(world);
         craftResult.setInventorySlotContents(0, out);
         if (player instanceof EntityPlayerMP mp) mp.connection.sendPacket(new SPacketSetSlot(windowId, 0, out));
     }
@@ -71,7 +87,7 @@ public class LegacyCraftingContainer extends Container {
 
     @Override
     public boolean canInteractWith(EntityPlayer p) {
-        return world.getBlockState(pos).getBlock() == block && p.getDistanceSq(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        return isBenchValid(world, pos) && p.getDistanceSq(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
     @Override

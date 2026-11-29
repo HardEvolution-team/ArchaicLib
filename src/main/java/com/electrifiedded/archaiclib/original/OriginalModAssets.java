@@ -53,6 +53,34 @@ public final class OriginalModAssets {
         DOMAIN_MAP.put(portDomain.toLowerCase(Locale.ROOT), originalDomain.toLowerCase(Locale.ROOT));
     }
 
+    /** lower-case port domain -> lower-case jar path prefix of a pre-1.6 original (no assets/ folder) */
+    private static final Map<String, String> LEGACY_ROOTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Pre-1.6 originals (1.5.2 and older) have no {@code assets/} folder: textures sit at e.g.
+     * {@code mods/sunson/textures/items/X.png} or even the jar root. Requests for {@code portDomain:path}
+     * are then served from {@code jarPrefix + path} (case-insensitive; "" = jar root). Aliases of that domain
+     * resolve the same way, so odd old file names ({@code item.Creature Stick.png}) can be aliased to clean
+     * 1.12 names; an alias target starting with {@code /} is taken from the jar root instead (files outside the mod
+     * folder, e.g. 1.5 {@code /armor/x_1.png}). The jar is recognised by any entry under {@code jarPrefix}. Call in the mod constructor,
+     * before {@link #require}.
+     */
+    public static void legacyRoot(String portDomain, String jarPrefix) {
+        String p = jarPrefix.replace('\\', '/').toLowerCase(Locale.ROOT);
+        if (!p.isEmpty() && !p.endsWith("/")) p += "/";
+        LEGACY_ROOTS.put(portDomain.toLowerCase(Locale.ROOT), p);
+    }
+
+    /** @return the lower-case jar prefix of a {@link #legacyRoot} domain, or null */
+    public static String legacyRootOf(String portDomain) {
+        return LEGACY_ROOTS.get(portDomain.toLowerCase(Locale.ROOT));
+    }
+
+    /** @return port domain -> jar prefix of all legacy-root domains */
+    public static Map<String, String> legacyRoots() {
+        return java.util.Collections.unmodifiableMap(LEGACY_ROOTS);
+    }
+
     /** @return the jar domain behind a mapped port domain, or null */
     public static String originalDomainOf(String portDomain) {
         return DOMAIN_MAP.get(portDomain);
@@ -191,7 +219,8 @@ public final class OriginalModAssets {
             try (ZipFile zip = new ZipFile(f)) {
                 boolean hasDomains = true;
                 for (String d : domains) {
-                    if (!hasPrefix(zip, "assets/" + d + "/")) { hasDomains = false; break; }
+                    String root = LEGACY_ROOTS.get(d);
+                    if (!hasPrefix(zip, root != null ? root : "assets/" + d + "/")) { hasDomains = false; break; }
                 }
                 if (!hasDomains) continue;
                 if (declaresModId(zip, originalModId)) return f;

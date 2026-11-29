@@ -35,7 +35,22 @@ public final class OriginalJarResourcePack implements IResourcePack {
     private final Map<String, String> index = new HashMap<>();
     /** lower-case path -> real entry name of assets/minecraft/** (only reachable through aliases) */
     private final Map<String, String> hiddenIndex = new HashMap<>();
+    /** lower-case path -> real entry name of everything outside assets/ (pre-1.6 layouts, see legacyRoot) */
+    private final Map<String, String> rawIndex = new HashMap<>();
     private ZipFile zip;
+
+    /** a lower-case "assets/ns/rest" path of a legacy-root domain -> raw jar entry, or null */
+    private String legacyEntry(String assetPath) {
+        if (!assetPath.startsWith("assets/")) return null;
+        int slash = assetPath.indexOf('/', 7);
+        if (slash < 0) return null;
+        String ns = assetPath.substring(7, slash);
+        String root = OriginalModAssets.legacyRootOf(ns);
+        if (root == null || !domains.contains(ns)) return null;
+        String rest = assetPath.substring(slash + 1);
+        // an alias target starting with '/' is a jar-root path (e.g. 1.5 armor textures outside the mod folder)
+        return rest.startsWith("/") ? rawIndex.get(rest.substring(1)) : rawIndex.get(root + rest);
+    }
 
     public OriginalJarResourcePack(File file, Iterable<String> domains) {
         this.file = file;
@@ -46,7 +61,7 @@ public final class OriginalJarResourcePack implements IResourcePack {
                 ZipEntry e = en.nextElement();
                 if (e.isDirectory()) continue;
                 String lower = e.getName().toLowerCase(Locale.ROOT);
-                if (!lower.startsWith("assets/")) continue;
+                if (!lower.startsWith("assets/")) { if (!lower.endsWith(".class")) rawIndex.putIfAbsent(lower, e.getName()); continue; }
                 int slash = lower.indexOf('/', 7);
                 if (slash < 0) continue;
                 if (lower.startsWith("assets/minecraft/") && !this.domains.contains("minecraft")) { hiddenIndex.putIfAbsent(lower, e.getName()); continue; }
@@ -74,6 +89,8 @@ public final class OriginalJarResourcePack implements IResourcePack {
         String req = ("assets/" + ns + "/" + loc.getPath()).toLowerCase(Locale.ROOT);
         String alias = OriginalModAssets.aliasFor(req);
         String target = alias != null ? alias : req;
+        if (target.isEmpty()) return null;
+        if (OriginalModAssets.legacyRootOf(ns) != null) return legacyEntry(target);
         if (orig != null && target.startsWith("assets/" + ns + "/"))
             target = "assets/" + orig + target.substring(("assets/" + ns).length());
         String r = index.get(target);
@@ -100,7 +117,15 @@ public final class OriginalJarResourcePack implements IResourcePack {
         }
         for (String req : OriginalModAssets.aliasKeys()) {
             String target = OriginalModAssets.aliasFor(req);
-            if (target != null && !target.isEmpty() && (index.containsKey(target) || hiddenIndex.containsKey(target)) && filter.test(req)) out.add(req);
+            if (target != null && !target.isEmpty() && (index.containsKey(target) || hiddenIndex.containsKey(target) || legacyEntry(target) != null) && filter.test(req)) out.add(req);
+        }
+        for (Map.Entry<String, String> lr : OriginalModAssets.legacyRoots().entrySet()) {
+            if (!domains.contains(lr.getKey())) continue;
+            for (String raw : rawIndex.keySet()) {
+                if (!raw.startsWith(lr.getValue())) continue;
+                String r = "assets/" + lr.getKey() + "/" + raw.substring(lr.getValue().length());
+                if (filter.test(r)) out.add(r);
+            }
         }
         return out;
     }

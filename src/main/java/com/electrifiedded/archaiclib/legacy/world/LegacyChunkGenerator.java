@@ -59,7 +59,7 @@ public class LegacyChunkGenerator extends ChunkGeneratorOverworld {
 
     @Override
     public void populate(int x, int z) {
-        super.populate(x, z);
+        if (vanillaPopulate) super.populate(x, z);
         if (structures.isEmpty()) return;
         Random r = new Random(world.getSeed());
         long a = r.nextLong() / 2L * 2L + 1L, b = r.nextLong() / 2L * 2L + 1L;
@@ -98,6 +98,32 @@ public class LegacyChunkGenerator extends ChunkGeneratorOverworld {
     public boolean isInsideStructure(World w, String name, net.minecraft.util.math.BlockPos pos) {
         net.minecraft.world.gen.structure.MapGenStructure g = byName(name);
         return g != null ? g.isInsideStructure(pos) : super.isInsideStructure(w, name, pos);
+    }
+
+    private final Map<Block, IBlockState> primerSubst = new IdentityHashMap<>();
+    /** false = {@link #populate} skips the vanilla biome decoration/lakes/dungeons (1.7 providers with their own populate). */
+    public boolean vanillaPopulate = true;
+
+    /**
+     * Swaps blocks in the raw noise terrain, BEFORE the biomes build their surface ({@code genTerrainBlocks}) and caves
+     * carve: for 1.7 providers whose terrain noise wrote a mod stone and whose biomes look for that stone
+     * (e.g. {@code STONE -> modStone}, {@code WATER -> AIR} for a dry dimension).
+     */
+    public LegacyChunkGenerator substituteTerrain(Block from, IBlockState to) {
+        primerSubst.put(from, to);
+        return this;
+    }
+
+    @Override
+    public void setBlocksInChunk(int x, int z, net.minecraft.world.chunk.ChunkPrimer primer) {
+        super.setBlocksInChunk(x, z, primer);
+        if (primerSubst.isEmpty()) return;
+        for (int i = 0; i < 16; i++)
+            for (int k = 0; k < 16; k++)
+                for (int y = 0; y < 256; y++) {
+                    IBlockState to = primerSubst.get(primer.getBlockState(i, y, k).getBlock());
+                    if (to != null) primer.setBlockState(i, y, k, to);
+                }
     }
 
     public LegacyChunkGenerator substitute(Block from, IBlockState to) {

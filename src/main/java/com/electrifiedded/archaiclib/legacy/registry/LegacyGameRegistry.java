@@ -54,6 +54,41 @@ public final class LegacyGameRegistry {
         return block;
     }
 
+    /**
+     * 1.7 {@code GameRegistry.registerBlock(block, ItemBlockSubclass.class, name, ctorArgs...)}: the ItemBlock is built
+     * reflectively from a (Block, args...) constructor, like 1.7 FML did. A null class = block without item.
+     */
+    public static Block registerBlock(Block block, Class<? extends Item> itemClass, String name, Object... args) {
+        if (itemClass == null) return registerBlock(block, (Item) null, name);
+        try {
+            Object[] all = new Object[args.length + 1];
+            all[0] = block;
+            System.arraycopy(args, 0, all, 1, args.length);
+            for (java.lang.reflect.Constructor<?> c : itemClass.getConstructors()) {
+                Class<?>[] p = c.getParameterTypes();
+                if (p.length != all.length || !p[0].isAssignableFrom(block.getClass())) continue;
+                boolean ok = true;
+                for (int i = 1; i < p.length && ok; i++) ok = all[i] == null || wrap(p[i]).isInstance(all[i]);
+                if (ok) return registerBlock(block, (Item) c.newInstance(all), name);
+            }
+            throw new IllegalArgumentException("no (Block" + (args.length > 0 ? ", ..." : "") + ") constructor in " + itemClass);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("cannot build " + itemClass + " for block " + name, e);
+        }
+    }
+
+    private static Class<?> wrap(Class<?> c) {
+        if (!c.isPrimitive()) return c;
+        if (c == int.class) return Integer.class;
+        if (c == boolean.class) return Boolean.class;
+        if (c == float.class) return Float.class;
+        if (c == double.class) return Double.class;
+        if (c == long.class) return Long.class;
+        if (c == byte.class) return Byte.class;
+        if (c == short.class) return Short.class;
+        return Character.class;
+    }
+
     public static Item registerItem(Item item, String name) {
         if (item.getRegistryName() == null) item.setRegistryName(new ResourceLocation(activeModId(), name));
         ForgeRegistries.ITEMS.register(item);

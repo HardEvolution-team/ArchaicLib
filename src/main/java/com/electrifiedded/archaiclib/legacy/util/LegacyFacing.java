@@ -19,6 +19,9 @@ public final class LegacyFacing {
     public static final int[] OFFSET_X = {0, 0, 0, 0, -1, 1};
     public static final int[] OFFSET_Y = {-1, 1, 0, 0, 0, 0};
     public static final int[] OFFSET_Z = {0, 0, -1, 1, 0, 0};
+    /** 1.7 {@code Facing} field names. */
+    public static final int[] oppositeSide = OPPOSITE, offsetsXForSide = OFFSET_X, offsetsYForSide = OFFSET_Y, offsetsZForSide = OFFSET_Z;
+    public static final String[] facings = {"DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST"};
 
     public static int opposite(int side) {
         return OPPOSITE[side % 6];

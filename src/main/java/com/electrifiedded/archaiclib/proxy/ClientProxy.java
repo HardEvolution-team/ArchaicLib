@@ -15,5 +15,6 @@ public class ClientProxy implements IProxy {
     public void initLegacyRendering() {
         int wrapped = LegacyModelHooks189.install();
         ExampleMod.LOGGER.info("v189 legacy model conversion installed on {} resource pack(s)", wrapped);
+        com.electrifiedded.archaiclib.legacy.sound.LegacyWavSounds.registerCodec();
     }
 }

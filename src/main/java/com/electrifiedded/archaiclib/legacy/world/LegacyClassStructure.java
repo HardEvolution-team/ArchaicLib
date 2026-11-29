@@ -43,6 +43,43 @@ public final class LegacyClassStructure {
     private static final String GET_TE = "func_147438_o", FILL_CHEST = "func_76293_a", SPAWNER_LOGIC = "func_145881_a", SET_MOB = "func_98272_a";
     private static final String GENERATE = "func_76484_a", GEN_DESC = "(Lnet/minecraft/world/World;Ljava/util/Random;III)Z";
 
+    /**
+     * Which method/field names the original class uses. {@link #V1710} = 1.7.10 SRG (default); {@link #V152} = obfuscated
+     * 1.5.2 (setBlock(x,y,z,blockId) with {@code Block.blockID} ints); {@link #custom} for other versions.
+     */
+    public static final class Dialect {
+        final String worldDesc;
+        /** "name" or "owner.name+desc" -> kind */
+        final Map<String, String> ops = new HashMap<>();
+        /** "owner.name" of the Block.blockID GETFIELD (pre-1.7 int ids), or null */
+        final String blockIdField;
+        public final String generate, generateDesc;
+
+        private Dialect(String worldDesc, String blockIdField, String generate, String generateDesc) {
+            this.worldDesc = worldDesc; this.blockIdField = blockIdField; this.generate = generate; this.generateDesc = generateDesc;
+        }
+
+        /** @param kind one of "block" (x,y,z,block), "blockMeta" (x,y,z,block,meta,...), "air" (x,y,z), "meta" (x,y,z,meta,...), "byId" (Block.getBlockById) */
+        public Dialect op(String key, String kind) { ops.put(key, kind); return this; }
+
+        String kind(MethodInsnNode mi) {
+            String k = ops.get(mi.owner + "." + mi.name + mi.desc);
+            return k != null ? k : ops.get(mi.name);
+        }
+
+        public static Dialect custom(String worldInternalName, String blockIdField, String generate, String generateDesc) {
+            return new Dialect("L" + worldInternalName + ";", blockIdField, generate, generateDesc);
+        }
+
+        public static final Dialect V1710 = new Dialect("Lnet/minecraft/world/World;", null, GENERATE, GEN_DESC)
+                .op(SET_BLOCK, "block").op(SET_BLOCK_META, "blockMeta").op(SET_AIR, "air").op(SET_META, "meta").op(BLOCK_BY_ID, "byId");
+
+        /** 1.5.2 (MCP 7.51) obfuscated names: World = aab, Block = apa, Block.blockID = apa.cz; entry = static generate(World,Random,III)Z */
+        public static final Dialect V152 = custom("aab", "apa.cz", "generate", "(Laab;Ljava/util/Random;III)Z")
+                .op("aab.c(IIII)Z", "block").op("aab.f(IIIIII)Z", "blockMeta").op("aab.d(IIIII)Z", "blockMeta")
+                .op("aab.i(III)Z", "air").op("aab.b(IIIII)Z", "meta");
+    }
+
     /** Called for each placed block (e.g. to fill chests or set spawner mobs). */
     public interface PlaceListener {
         void placed(World world, BlockPos pos, IBlockState state);
@@ -113,11 +150,20 @@ public final class LegacyClassStructure {
     }
 
     public static LegacyClassStructure load(byte[] classBytes, String method, String desc, BlockResolver resolver) {
+        return load(classBytes, method, desc, resolver, Dialect.V1710);
+    }
+
+    /** Parse with the dialect's own entry point (e.g. {@link Dialect#V152}). */
+    public static LegacyClassStructure load(byte[] classBytes, BlockResolver resolver, Dialect dialect) {
+        return load(classBytes, dialect.generate, dialect.generateDesc, resolver, dialect);
+    }
+
+    public static LegacyClassStructure load(byte[] classBytes, String method, String desc, BlockResolver resolver, Dialect dialect) {
         if (classBytes == null) return new LegacyClassStructure(Collections.emptyList(), 0);
         try {
             ClassNode cn = new ClassNode();
             new ClassReader(classBytes).accept(cn, ClassReader.SKIP_FRAMES);
-            Ctx ctx = new Ctx(cn, resolver);
+            Ctx ctx = new Ctx(cn, resolver, dialect);
             MethodNode m = ctx.find(method, desc);
             if (m == null) {
                 LOG.warn("{} has no {}{}", cn.name, method, desc);
@@ -210,12 +256,13 @@ public final class LegacyClassStructure {
     private static final class Ctx {
         final ClassNode cn;
         final BlockResolver resolver;
+        final Dialect dialect;
         final LinkedHashMap<Long, Op> ops = new LinkedHashMap<>();
         final LinkedHashMap<Long, TileOp> tileOps = new LinkedHashMap<>();
         int unresolved;
         int callSerial;
 
-        Ctx(ClassNode cn, BlockResolver resolver) { this.cn = cn; this.resolver = resolver; }
+        Ctx(ClassNode cn, BlockResolver resolver, Dialect dialect) { this.cn = cn; this.resolver = resolver; this.dialect = dialect; }
 
         MethodNode find(String name, String desc) {
             for (MethodNode m : cn.methods) if (m.name.equals(name) && (desc == null || m.desc.equals(desc))) return m;
@@ -294,7 +341,13 @@ public final class LegacyClassStructure {
                 case Opcodes.CHECKCAST: return v;
                 case Opcodes.I2L: case Opcodes.I2D: case Opcodes.F2L: case Opcodes.F2D: case Opcodes.LNEG: case Opcodes.DNEG:
                     return Sym.UNKNOWN2;
-                case Opcodes.GETFIELD: return Type.getType(((FieldInsnNode) insn).desc).getSize() == 2 ? Sym.UNKNOWN2 : Sym.UNKNOWN;
+                case Opcodes.GETFIELD: {
+                    FieldInsnNode f = (FieldInsnNode) insn;
+                    // pre-1.7: Block.blockID of a block field keeps the block reference
+                    if (ctx.dialect.blockIdField != null && ctx.dialect.blockIdField.equals(f.owner + "." + f.name) && (v.field != null || v.block != null))
+                        return new Sym(1, -2, 0, v.field, v.block);
+                    return Type.getType(f.desc).getSize() == 2 ? Sym.UNKNOWN2 : Sym.UNKNOWN;
+                }
                 default: return Sym.UNKNOWN;
             }
         }
@@ -323,8 +376,17 @@ public final class LegacyClassStructure {
             if (insn instanceof MethodInsnNode mi) {
                 Type ret = Type.getReturnType(mi.desc);
                 int argOff = insn.getOpcode() == Opcodes.INVOKESTATIC ? 0 : 1;
+                String kind = ctx.dialect.kind(mi);
+                if (kind != null && !kind.equals("byId")) {
+                    record(insn, mi, vals, argOff, kind);
+                    return newValue(ret);
+                }
+                if ("byId".equals(kind)) {
+                    Sym id = vals.get(0);
+                    if (id.isInt() && id.base == -1) return new Sym(1, -2, 0, null, Block.getBlockById(id.off));
+                    return newValue(ret);
+                }
                 switch (mi.name) {
-                    case SET_BLOCK, SET_BLOCK_META, SET_AIR, SET_META -> record(insn, mi, vals, argOff);
                     case GET_TE -> {
                         if (mi.desc.startsWith("(III") && vals.size() >= argOff + 3) {
                             Sym x = vals.get(argOff), y = vals.get(argOff + 1), z = vals.get(argOff + 2);
@@ -348,12 +410,8 @@ public final class LegacyClassStructure {
                                 ctx.tileOps.put(((long) serial << 32) | indexOf(insn), new TileOp(t, loot.field, null));
                         }
                     }
-                    case BLOCK_BY_ID -> {
-                        Sym id = vals.get(0);
-                        if (id.isInt() && id.base == -1) return new Sym(1, -2, 0, null, Block.getBlockById(id.off));
-                    }
                     default -> {
-                        if (mi.owner.equals(ctx.cn.name) && mi.desc.contains("Lnet/minecraft/world/World;")) follow(mi, vals);
+                        if (mi.owner.equals(ctx.cn.name) && mi.desc.contains(ctx.dialect.worldDesc)) follow(mi, vals);
                     }
                 }
                 return newValue(ret);
@@ -362,15 +420,15 @@ public final class LegacyClassStructure {
             return Sym.UNKNOWN; // MULTIANEWARRAY
         }
 
-        private void record(AbstractInsnNode insn, MethodInsnNode mi, List<? extends Sym> v, int o) {
+        private void record(AbstractInsnNode insn, MethodInsnNode mi, List<? extends Sym> v, int o, String kind) {
             if (!mi.desc.startsWith("(III")) return;
             Sym x = v.get(o), y = v.get(o + 1), z = v.get(o + 2);
             if (!x.isInt() || !y.isInt() || !z.isInt()) { ctx.unresolved++; return; }
             Block block;
             int meta = 0;
-            switch (mi.name) {
-                case SET_AIR -> block = Blocks.AIR;
-                case SET_META -> {
+            switch (kind) {
+                case "air" -> block = Blocks.AIR;
+                case "meta" -> {
                     Sym m = v.get(o + 3);
                     if (!m.isInt() || m.base != -1) return;
                     block = null;
@@ -378,9 +436,10 @@ public final class LegacyClassStructure {
                 }
                 default -> {
                     Sym b = v.get(o + 3);
-                    block = b.block != null ? b.block : b.field != null ? ctx.resolve(b.field) : null;
+                    block = b.block != null ? b.block : b.field != null ? ctx.resolve(b.field)
+                            : b.isInt() && b.base == -1 ? Block.getBlockById(b.off) : null; // pre-1.7 numeric ids
                     if (block == null) { ctx.unresolved++; return; }
-                    if (mi.name.equals(SET_BLOCK_META)) {
+                    if (kind.equals("blockMeta")) {
                         Sym m = v.get(o + 4);
                         if (m.isInt() && m.base == -1) meta = m.off;
                     }

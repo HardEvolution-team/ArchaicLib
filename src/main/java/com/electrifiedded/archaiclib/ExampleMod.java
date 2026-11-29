@@ -29,12 +29,29 @@ public class ExampleMod {
     }
 
     @Mod.EventHandler
+    public void serverStarting(net.minecraftforge.fml.common.event.FMLServerStartingEvent event) {
+        if (Boolean.getBoolean("archaiclib.testCommands")) event.registerServerCommand(new com.electrifiedded.archaiclib.debug.GenTestCommand());
+    }
+
+    @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         LOGGER.info("Hello From {}!", Reference.MOD_NAME);
         LOGGER.info("Proxy is {}", proxy);
         com.electrifiedded.archaiclib.original.OriginalModAssets.setGameDir(net.minecraftforge.fml.common.Loader.instance().getConfigDir().getParentFile());
         proxy.initLegacyRendering();
         com.electrifiedded.archaiclib.ghost.GhostRecipeTransfer.initNetwork();
+        if (Boolean.getBoolean("archaiclib.keepEntitiesTicking")) {
+            // test aid: 1.12 stops updating entities 300 ticks after the last player left, which makes
+            // player-less server (RCON) tests of mob behaviour useless
+            LOGGER.warn("archaiclib.keepEntitiesTicking is on: entities keep ticking without players (testing only)");
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new Object() {
+                @net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+                public void tick(net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent e) {
+                    if (e.phase == net.minecraftforge.fml.common.gameevent.TickEvent.Phase.START && e.world instanceof net.minecraft.world.WorldServer)
+                        ((net.minecraft.world.WorldServer) e.world).resetUpdateEntityTick();
+                }
+            });
+        }
     }
 
 }

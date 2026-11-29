@@ -30,6 +30,19 @@ public class LegacyLayerBiomeProvider extends BiomeProvider {
         spawn.addAll(Arrays.asList(biomes));
     }
 
+    /**
+     * 1.7 WorldChunkManager subclasses with their own {@code getGenLayers(seed, type)}: pass its two layers
+     * ({@code [0]} = genBiomes, {@code [1]} = biomeIndexLayer, both already seeded) and the spawn biome list.
+     */
+    public LegacyLayerBiomeProvider(GenLayer genBiomes, GenLayer biomeIndex, List<Biome> spawnBiomes) {
+        super();
+        ObfuscationReflectionHelper.setPrivateValue(BiomeProvider.class, this, genBiomes, "field_76944_d");
+        ObfuscationReflectionHelper.setPrivateValue(BiomeProvider.class, this, biomeIndex, "field_76945_e");
+        List<Biome> spawn = getBiomesToSpawnIn();
+        spawn.clear();
+        spawn.addAll(spawnBiomes);
+    }
+
     /** Random biome out of a list for every cell. */
     public static class Pick extends GenLayer {
         private final int[] ids;

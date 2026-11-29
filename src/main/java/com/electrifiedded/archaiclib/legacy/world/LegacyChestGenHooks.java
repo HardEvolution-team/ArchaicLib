@@ -59,6 +59,11 @@ public final class LegacyChestGenHooks {
     }
 
     /** 1.7 {@code WeightedRandomChestContent(stack, min, max, weight)}; the stack's meta is kept. */
+    /** 1.7 {`@code ChestGenHooks.addItem(category, WeightedRandomChestContent)}`. */
+    public static void addItem(String category, LegacyChestContent content) {
+        addItem(category, content.theItemId, content.theMinimumChanceToGenerateItem, content.theMaximumChanceToGenerateItem, content.itemWeight);
+    }
+
     public static void addItem(String category, ItemStack stack, int min, int max, int weight) {
         ResourceLocation table = CATEGORIES.get(category);
         if (table == null && category.indexOf(':') > 0) table = new ResourceLocation(category);

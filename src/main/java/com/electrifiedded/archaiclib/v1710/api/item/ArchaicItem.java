@@ -13,6 +13,29 @@ public abstract class ArchaicItem extends Item {
     /** Extra layers (layer1, layer2, ...) of generated item models, for 1.7 multi render pass items. */
     public static final Map<ResourceLocation, java.util.List<ResourceLocation>> EXTRA_LAYERS = new Object2ObjectOpenHashMap<>();
 
+    /** Use-time frames of a generated item model (1.7 bow pull icons): shown while the holder uses the item for >= minTicks. */
+    public record UseFrame(int minTicks, ResourceLocation texture) {}
+    public static final Map<ResourceLocation, java.util.List<UseFrame>> USE_FRAMES = new Object2ObjectOpenHashMap<>();
+
+    /**
+     * Adds use-time frames to the generated model of {@code item}/{@code meta} (call after registerMetaTexture).
+     * Frames are sorted by minTicks; while the item is in use the frame with the largest minTicks <= use ticks is drawn.
+     */
+    public static void registerUseFrames(Item item, int meta, java.util.List<UseFrame> frames) {
+        ResourceLocation reg = item.getRegistryName();
+        ResourceLocation model = new ResourceLocation(reg.getNamespace(), reg.getPath() + "/meta_" + meta);
+        java.util.List<UseFrame> sorted = new java.util.ArrayList<>(frames);
+        sorted.sort(java.util.Comparator.comparingInt(UseFrame::minTicks));
+        if (sorted.isEmpty()) USE_FRAMES.remove(model); else USE_FRAMES.put(model, sorted);
+    }
+
+    /** "modid:name" / "name" (domain = item namespace) -> modid:items/name */
+    public static ResourceLocation itemTexture(Item item, String textureName) {
+        int c = textureName.indexOf(':');
+        return c == -1 ? new ResourceLocation(item.getRegistryName().getNamespace(), "items/" + textureName)
+                : new ResourceLocation(textureName.substring(0, c), "items/" + textureName.substring(c + 1));
+    }
+
     private final String modId;
 
     protected ArchaicItem() {

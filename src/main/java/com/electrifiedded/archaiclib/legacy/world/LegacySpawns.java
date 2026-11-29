@@ -41,5 +41,11 @@ public final class LegacySpawns {
     public static void add(Class<? extends EntityLiving> cls, int weight, int min, int max, EnumCreatureType type, List<Biome> biomes) {
         if (weight <= 0 || biomes.isEmpty()) return;
         EntityRegistry.addSpawn(cls, weight, min, max, type, biomes.toArray(new Biome[0]));
+        // pre-1.8 spawning placed water creatures in water by their type; 1.12 needs an explicit placement,
+        // otherwise unregistered classes default to ON_GROUND and never spawn in water
+        if (type == EnumCreatureType.WATER_CREATURE
+                && net.minecraft.entity.EntitySpawnPlacementRegistry.getPlacementForEntity(cls) == net.minecraft.entity.EntityLiving.SpawnPlacementType.ON_GROUND) {
+            net.minecraft.entity.EntitySpawnPlacementRegistry.setPlacementType(cls, net.minecraft.entity.EntityLiving.SpawnPlacementType.IN_WATER);
+        }
     }
 }

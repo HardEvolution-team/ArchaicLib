@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.53.0
+### Added
+- `crafting.LegacyCraftingContainer`: rectangular grids (width x height, e.g. the 3x6 Extended Workbench), plus overridable `computeResult` (custom recipe fallbacks) and `isBenchValid` (multiblock benches made from several blocks).
+
+## 1.52.1
+### Fixed
+- Swords, tools and other 1.7 `isFull3D()` weapons from ported mods were held like flat items; they now use the `item/handheld` pose like vanilla swords (reported for Ultimate Pun and Shadow World, affects all ports).
+
+## 1.52.0
+### Added
+- Bow pull animation for ported 1.7 items: LegacyItemIcons samples 1.7 `getIcon(stack, pass, player, usingItem, useRemaining)` per use tick into model frames; plain ItemBow subclasses with the vanilla icon get the vanilla pull frames. API: `ArchaicItem.registerUseFrames`.
+## 1.51.0
+### Added
+- `legacy.world.LegacyBiome`: base for 1.7 BiomeGenBase subclasses (setters for the private final temperature/rainfall/heights/snow/rain/name fields, 1.7 decorate(x,z) and tree-picker bridges, block top/filler setters).
+- `legacy.world.LegacyPlantGen`: 1.7 WorldGenTallGrass/DeadBush/Flowers for mod plants.
+- `legacy.world.LegacyGenUtil.chunkLoaded`: 1.7 chunkExists.
+- `LegacyChunkGenerator.substituteTerrain` (swap blocks before biome surface/caves) + `vanillaPopulate` flag.
+- `LegacyLayerBiomeProvider(genBiomes, index, spawnBiomes)` for 1.7 WorldChunkManagers with own GenLayers.
+- `LegacyEntityList`: 1.7 names with a different mod prefix / vanilla renames, `idFor`, `setSpawnerMob`.
+- Test aid `/archaicgen <dim> <cx> <cz> <r>` (only with `-Darchaiclib.testCommands=true`).
+## 1.50.0
+### Fixed
+- `client.HudStateGuard`: hearts/food/XP/hotbar no longer render translucent when some mod leaks raw GL11 colour/blend/alpha state (GlStateManager cache desync). Real GL state + cache are resynced right before each vanilla HUD element.
+
+## 1.49.0
+### Added
+- `legacy.block.LegacyBlock` (+ `LegacyBlockBush`, `LegacyBlockFalling`, `LegacyBlockRotatedPillar`, `LegacyBlockVine`, `LegacyBlockTorch`): 1.12 blocks with the 1.7.10 method shapes bridged from the 1.12 ones; icons/render types via IArchaicRenderBlock.
+- `legacy.client.LegacyItemIcons`: generated item models from unchanged 1.7 `registerIcons`/`getIconFromDamage` code, item colours, `icon(item, meta)` for renderers.
+- `legacy.client.LegacyRenderLivingBase`: 1.7 `shouldRenderPass`/`setRenderPassModel` as a layer.
+- `LegacyDirection`, `LegacyClientPlayer`, `LegacyFacing` 1.7 field names, `LegacyRecipes.addRecipe(IRecipe)`, `LegacyChestGenHooks.addItem(category, content)`.
+### Changed
+- `IIcon`/`IIconRegister` are no longer client-only (ported common classes create IIcon arrays).
+- `LegacyGameRegistry.registerBlock(block, ItemBlockClass, name, ctorArgs...)`: the 1.7 FML form that builds the ItemBlock reflectively from a `(Block, args...)` constructor.
+
+## 1.48.0
+### Added
+- `OriginalModAssets.legacyRoot(domain, jarPrefix)`: serve textures of pre-1.6 originals (1.5.2 and older zips have no `assets/` folder, e.g. `mods/<mod>/textures/...`); aliases of such a domain resolve inside that folder too, so odd old names like `item.Creature Stick.png` get clean 1.12 names. VintageFix listing included.
+- `legacy.client.LegacyTechneModel`: data-driven replacement for 1.2-1.7 Techne-exported models (box rows + optional animator lambda for the old setRotationAngles body). Tables can be generated from decompiled models with `_tools/techne2table.py`.
+- `LegacyClassStructure.Dialect`: replay structure classes of other versions; `Dialect.V152` reads obfuscated 1.5.2 classes (`setBlock(x,y,z,blockId)` with `Block.blockID` ints, numeric ids), `Dialect.custom` for more.
+- `legacy.sound.LegacyWavSounds`: play pre-1.6 `.wav` sounds from the original (registers paulscode's WAV codec; listed sound files are looked up as `.wav`).
+- Test aid: JVM flag `-Darchaiclib.keepEntitiesTicking=true` keeps entities updating on a server without players (1.12 freezes them after 300 ticks), for RCON behaviour tests.
+### Fixed
+- `LegacySpawns`: water creatures (`WATER_CREATURE`) now get the `IN_WATER` spawn placement; before they defaulted to on-ground placement and never spawned naturally.
 ## 1.47.0
 ### Added
 - `jei.ArchaicJei.registerInfoCategory`: JEI/HEI info pages (InfoEntry/Layer) - structure pattern layers (cycled, hover tooltips), rotating entity preview, auto-counted materials, extra item slots and wrapped description text. For mobs built from blocks, shrines, NPC jobs.
@@ -183,3 +226,4 @@ Big update since 1.5.1 (everything below is now available to ports).
 
 ### Fixed
 - 1.7 item renderers now face the right way in the inventory (yaw 225 -> -45).
+

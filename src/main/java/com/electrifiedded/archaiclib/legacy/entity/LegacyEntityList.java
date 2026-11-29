@@ -35,7 +35,43 @@ public final class LegacyEntityList {
                 return entry;
             }
         }
+        if (ns != null) {
+            // 1.7 prefix differs from the 1.12 modid ("TragicMC.Plague" -> tragicmc2:plague): match the bare name
+            EntityEntry e = getEntryByName(bare);
+            if (e != null) return e;
+        }
+        String v = VANILLA_17.get(bare);
+        if (v != null) return ForgeRegistries.ENTITIES.getValue(new ResourceLocation(v));
         return null;
+    }
+
+    /** 1.7 EntityList names whose 1.12 id is not just the lowercased name. */
+    private static final java.util.Map<String, String> VANILLA_17 = new java.util.HashMap<>();
+    static {
+        String[] m = { "PigZombie", "zombie_pigman", "LavaSlime", "magma_cube", "CaveSpider", "cave_spider",
+            "VillagerGolem", "villager_golem", "SnowMan", "snowman", "MushroomCow", "mooshroom", "Ozelot", "ocelot",
+            "EntityHorse", "horse", "WitherBoss", "wither", "EnderDragon", "ender_dragon", "Spider", "spider",
+            "Zombie", "zombie", "Skeleton", "skeleton", "Creeper", "creeper", "Blaze", "blaze", "Ghast", "ghast",
+            "Enderman", "enderman", "Silverfish", "silverfish", "Witch", "witch", "Slime", "slime", "Bat", "bat",
+            "Squid", "squid", "Wolf", "wolf", "Pig", "pig", "Sheep", "sheep", "Cow", "cow", "Chicken", "chicken",
+            "Villager", "villager", "Giant", "giant", "MinecartSpawner", "spawner_minecart" };
+        for (int i = 0; i < m.length; i += 2) VANILLA_17.put(m[i], "minecraft:" + m[i + 1]);
+    }
+
+    /** 1.12 registry id for a 1.7 entity name (spawners, DungeonHooks); null if unknown. */
+    @Nullable
+    public static ResourceLocation idFor(String legacyName) {
+        EntityEntry e = getEntryByName(legacyName);
+        return e == null ? null : e.getRegistryName();
+    }
+
+    /** 1.7 {@code spawner.getSpawnerBaseLogic().setEntityName(name)}; returns false if the name is unknown. */
+    public static boolean setSpawnerMob(net.minecraft.tileentity.TileEntityMobSpawner spawner, String legacyName) {
+        ResourceLocation id = legacyName == null ? null : idFor(legacyName);
+        if (spawner == null || id == null) return false;
+        spawner.getSpawnerBaseLogic().setEntityId(id);
+        spawner.markDirty();
+        return true;
     }
 
     @Nullable

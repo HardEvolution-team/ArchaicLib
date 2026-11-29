@@ -6,6 +6,7 @@
   "target": "@env(DEFAULT)",
   "client": [
     "MinecraftMixin",
+    "SoundWavMixin",
     "v189.ModelBlockMixin",
     "v189.ModelBlockDeserializerMixin",
     "v189.VanillaModelWrapperMixin",
