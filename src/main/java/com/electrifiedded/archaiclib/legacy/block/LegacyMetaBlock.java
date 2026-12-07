@@ -118,8 +118,26 @@ public class LegacyMetaBlock extends Block {
 
     // ---- 1.12 plumbing ------------------------------------------------------------------------------------------
 
+    /** Render key computed from the world (unlisted, client only); set by {@link LegacyBlock} for world-aware 1.7 icons. */
+    public static final net.minecraftforge.common.property.IUnlistedProperty<Integer> RENDER_KEY =
+            new net.minecraftforge.common.property.IUnlistedProperty<Integer>() {
+                public String getName() { return "archaic_render_key"; }
+                public boolean isValid(Integer v) { return v != null; }
+                public Class<Integer> getType() { return Integer.class; }
+                public String valueToString(Integer v) { return String.valueOf(v); }
+            };
+
+    /** True = states carry {@link #RENDER_KEY} (called from the Block constructor: must not depend on fields). */
+    protected boolean hasWorldRenderKey() {
+        return false;
+    }
+
     @Override
     protected BlockStateContainer createBlockState() {
+        if (hasWorldRenderKey()) {
+            return new net.minecraftforge.common.property.ExtendedBlockState(this, new net.minecraft.block.properties.IProperty<?>[]{META},
+                    new net.minecraftforge.common.property.IUnlistedProperty<?>[]{RENDER_KEY});
+        }
         return new BlockStateContainer(this, META);
     }
 

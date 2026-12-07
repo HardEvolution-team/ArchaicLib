@@ -28,7 +28,7 @@ public interface Goal {
         return new Goal() {
             @Override
             public boolean isEnd(int x, int y, int z) {
-                double dx = x + 0.5 - tx, dy = y - ty, dz = z + 0.5 - tz;
+                double dx = x + 0.5 - tx, dy = bodyDy(y, ty), dz = z + 0.5 - tz;
                 return dx * dx + dy * dy + dz * dz <= r2;
             }
 
@@ -45,6 +45,20 @@ public interface Goal {
                 return "near " + target.getX() + "," + target.getY() + "," + target.getZ() + " r" + reach;
             }
         };
+    }
+
+    /** Hands reach 1.5 above the feet. */
+    double BODY = 1.5;
+
+    /**
+     * Vertical distance from a body standing with its feet at {@code feetY} (feet to {@link #BODY} above) to
+     * {@code ty}. Measured from the feet alone, a chest on a shelf two blocks above the floor was out of reach
+     * from every cell: the search ran out its node budget (starving every other mob's search) and failed.
+     */
+    static double bodyDy(double feetY, double ty) {
+        if (ty < feetY) return feetY - ty;
+        if (ty > feetY + BODY) return ty - feetY - BODY;
+        return 0;
     }
 
     /** Exactly this feet cell. */

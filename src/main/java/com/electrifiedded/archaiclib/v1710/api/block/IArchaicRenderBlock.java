@@ -27,6 +27,17 @@ public interface IArchaicRenderBlock {
         return null;
     }
 
+    /** Icon the baked model uses for a render key; keys above 15 may be world-variant keys (see LegacyBlock). */
+    @SideOnly(Side.CLIENT)
+    default IIcon getArchaicIcon(int side, int key) {
+        return getIcon(side, key);
+    }
+
+    /** The meta-like key behind a (world-variant) render key: used for render type, parts, bounds and up. */
+    default int getArchaicBaseKey(int key) {
+        return key;
+    }
+
     default int getArchaicRenderKey(IBlockState state) {
         return ((Block)this).getMetaFromState(state);
     }

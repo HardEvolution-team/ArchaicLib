@@ -114,7 +114,7 @@ public class ArchaicBakedModel implements IBakedModel {
 
     private @Nullable IIcon safeIcon(int side, int key) {
         try {
-            return block.getIcon(side, key);
+            return block.getArchaicIcon(side, key);
         } catch (RuntimeException e) {
             return null;
         }
@@ -241,10 +241,11 @@ public class ArchaicBakedModel implements IBakedModel {
         };
     }
 
-    private @Nullable Quads build(int key, EnumFacing up) {
+    private @Nullable Quads build(int iconKey, EnumFacing up) {
         int tint = block.hasArchaicTint() ? 0 : -1;
         ModelRotation rot = rotationFor(up);
         Quads q = new Quads();
+        int key = block.getArchaicBaseKey(iconKey);
         List<ArchaicRenderPart> parts = safeParts(key);
         if (parts != null) {
             buildParts(q, parts, rot, tint);
@@ -252,7 +253,7 @@ public class ArchaicBakedModel implements IBakedModel {
         }
         int type = safeType(key);
         if (type == IArchaicRenderBlock.RENDER_CROSS || type == IArchaicRenderBlock.RENDER_CROPS) {
-            TextureAtlasSprite s = sprite(safeIcon(2, key));
+            TextureAtlasSprite s = sprite(safeIcon(2, iconKey));
             if (s == null) return null;
             q.particle = s;
             q.ao = false;
@@ -270,7 +271,7 @@ public class ArchaicBakedModel implements IBakedModel {
         }
 
         if (type == IArchaicRenderBlock.RENDER_LADDER) {
-            TextureAtlasSprite s = sprite(safeIcon(2, key));
+            TextureAtlasSprite s = sprite(safeIcon(2, iconKey));
             if (s == null) return null;
             q.particle = s;
             q.ao = false;
@@ -290,7 +291,7 @@ public class ArchaicBakedModel implements IBakedModel {
         Vector3f from = new Vector3f(x1, y1, z1), to = new Vector3f(x2, y2, z2);
         boolean any = false;
         for (int side = 0; side < 6; side++) {
-            TextureAtlasSprite s = sprite(safeIcon(side, key));
+            TextureAtlasSprite s = sprite(safeIcon(side, iconKey));
             if (s == null) continue;
             any = true;
             if (q.particle == null || side == 2) q.particle = s;
@@ -343,7 +344,7 @@ public class ArchaicBakedModel implements IBakedModel {
         if (state != null && state.getBlock() == block) {
             try {
                 key = block.getArchaicRenderKey(state);
-                up = block.getArchaicRenderUp(key);
+                up = block.getArchaicRenderUp(block.getArchaicBaseKey(key));
             } catch (RuntimeException e) {
                 key = 0;
             }

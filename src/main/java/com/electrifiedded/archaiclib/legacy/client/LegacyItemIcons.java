@@ -66,6 +66,9 @@ public final class LegacyItemIcons {
         for (Item item : ForgeRegistries.ITEMS) {
             if (item.getRegistryName() == null || !modid.equals(item.getRegistryName().getNamespace())) continue;
             if (item instanceof ItemBlock) continue;
+            // a full 1.7 IItemRenderer (registered before bakeAll) replaces the icon everywhere: builtin model instead
+            if (com.electrifiedded.archaiclib.v1710.api.client.ArchaicMinecraftForgeClient.getRenderer(item) != null
+                    && !com.electrifiedded.archaiclib.v1710.api.client.ArchaicMinecraftForgeClient.isHeldOnly(item)) continue;
             try {
                 bake(item);
             } catch (Throwable t) {

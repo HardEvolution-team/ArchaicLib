@@ -90,6 +90,8 @@ public final class OriginalDownloader {
     private static final Map<String, Manifest> MANIFESTS = new LinkedHashMap<>();
     private static final List<Entry> FAILED = Collections.synchronizedList(new ArrayList<>());
     private static boolean autoDownload = true;
+    private static boolean askBeforeDownload = true;
+    private static java.util.Set<String> disabledLinks = Collections.emptySet();
     private static int timeoutSeconds = 30;
     private static volatile boolean ran;
 
@@ -117,6 +119,23 @@ public final class OriginalDownloader {
                 for (Entry e : todo) fail(e, "auto download is off (config/archaiclib/originals.cfg)");
                 return;
             }
+            File consentFile = new File(gameDir, "config/archaiclib/originals_consent.json");
+            DownloadConsent.State consent = DownloadConsent.load(consentFile);
+            if (askBeforeDownload && DownloadConsent.canShowWindow()) {
+                boolean ok;
+                if (consent.remembered != null) ok = consent.remembered;
+                else {
+                    ok = DownloadConsent.ask(gameDir, todo, consent);
+                    DownloadConsent.save(consentFile, consent);
+                }
+                if (!ok) {
+                    for (Entry e : todo) fail(e, "download declined by the player (config/archaiclib/originals_consent.json)");
+                    return;
+                }
+            } else if (!consentFile.isFile()) {
+                DownloadConsent.save(consentFile, consent);
+            }
+            disabledLinks = new java.util.HashSet<>(consent.disabledLinks);
             download(todo);
         } catch (Throwable t) {
             ExampleMod.LOGGER.error("Original downloader failed", t);
@@ -130,6 +149,8 @@ public final class OriginalDownloader {
                 "Download missing original mod files (needed by ARR ports for textures/sounds/data) from the links in config/archaiclib/originals/*.json");
         timeoutSeconds = c.getInt("stallTimeoutSeconds", "general", 5, 2, 300,
                 "Give up on a link when connecting, or a pause in incoming data, takes longer than this. A slow but steady download is never cut off.");
+        askBeforeDownload = c.getBoolean("askBeforeDownload", "general", true,
+                "Client only: show a window listing the files and links and ask Yes/No before downloading. Links unticked there are stored in config/archaiclib/originals_consent.json (disabledLinks) and also skipped on servers.");
         if (c.hasChanged()) c.save();
     }
 
@@ -252,6 +273,10 @@ public final class OriginalDownloader {
         File part = new File(target.getPath() + ".part");
         String lastError = "?";
         for (String mirror : e.mirrors) {
+            if (disabledLinks.contains(mirror)) {
+                lastError = "link disabled by the player";
+                continue;
+            }
             ExampleMod.LOGGER.info("[{}] downloading {} from {}", e.port, e.file, mirror);
             ProgressManager.ProgressBar bar = null;
             try {

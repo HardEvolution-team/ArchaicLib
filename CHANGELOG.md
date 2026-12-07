@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.61.0
+### Added
+- `legacy.item.LegacyArmor`: 1.7 `ItemArmor` shape (int armor type 0-3, `getArmorTexture17`/`getArmorModel17` with the 1.7 slot, `prepare` part visibility, `material()` with 1.7 reduction order, dye-colour NBT helpers).
+
+## 1.60.0
+### Added
+- `client.model.LegacyObjModel`: 1.7 `AdvancedModelLoader`/`IModelCustom` OBJ models (renderAll/renderPart/renderOnly/renderAllExcept, groups from g/o, fan triangulation, 1.7 V flip, lazy load from resources).
+
+### Fixed
+- `LegacyItemIcons.bakeAll` skips items that have a full `IItemRenderer` (registered before it), so they get the builtin model instead of a missing 1.7 icon in the GUI.
+
+## 1.59.0
+### Added
+- `legacy.block.LegacyBlockLeaves`: 1.7 `BlockLeaves` (meta bit 4 player-placed, bit 8 check decay, 1.7 decay search, `beginLeavesDecay`, shears, fast-graphics opacity/culling, rain drips).
+- `legacy.world.LegacyTreeGen`: 1.7 `WorldGenAbstractTree` with int coordinates and `setBlockAndNotifyAdequately(world, x, y, z, block, meta)`.
+
+## 1.58.0
+### Added
+- `LegacyBlock`: 1.7 world-aware icons (`getIcon(IBlockAccess, x, y, z, side)`: connected/position-random textures) are honoured by the generated block model. Blocks overriding it get an unlisted `LegacyMetaBlock.RENDER_KEY`; each distinct (meta, 6 icons) combination becomes a render key above 15 and is baked once.
+- `IArchaicRenderBlock.getArchaicIcon(side, key)` / `getArchaicBaseKey(key)` (model icon lookup and the meta behind a world-variant key).
+
+## 1.57.0
+### Added
+- `legacy.item.LegacySheetPotion`: base for 1.7 mod potions with an icon in the mod's own atlas (`setIconIndex` cells), drawn through the Forge inventory and HUD hooks (the 1.7 bind-in-getStatusIconIndex trick shows wrong icons on the 1.12 HUD).
+
+## 1.56.0
+### Added
+- `legacy.item.LegacyItems17`: 1.7 MCP names of `Blocks`/`Items` fields (as in decompiled 1.7 source) -> 1.12 item/block/block-item/stack (renames such as `potionitem` -> `potion`; blocks without item give an empty stack).
+
+## 1.55.0
+### Added
+- Before downloading original mod files the client shows a confirmation window ("Do you confirm that ArchaicLib downloads these files? Yes/No") listing every file and each of its links with a checkbox to disable it; optional "remember my answer". Stored in `config/archaiclib/originals_consent.json`; window can be turned off with `askBeforeDownload` in `originals.cfg`.
+
+## 1.54.0
+### Fixed
+- `ai.path.Goal.near` measures the vertical distance to the mob's body (feet to 1.5 above) instead of the feet: a chest on a shelf two blocks above the floor could not be reached from any cell, so the search used its whole node budget (slowing every other mob's search) and failed. New helper `Goal.bodyDy`.
+
 ## 1.53.0
 ### Added
 - `crafting.LegacyCraftingContainer`: rectangular grids (width x height, e.g. the 3x6 Extended Workbench), plus overridable `computeResult` (custom recipe fallbacks) and `isBenchValid` (multiblock benches made from several blocks).

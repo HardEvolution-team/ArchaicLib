@@ -386,10 +386,75 @@ public class LegacyBlock extends LegacyMetaBlock implements IArchaicRenderBlock 
         return !world.getBlockState(n).doesSideBlockRendering(world, n, EnumFacing.byIndex(side).getOpposite());
     }
 
-    /** 1.7 world-aware icon; the baked model only uses {@link #getIcon(int, int)}, this is kept for ported calls. */
+    /**
+     * 1.7 world-aware icon (connected textures, position-random variants). When a subclass overrides it, the baked
+     * model honours it: {@link #getExtendedState} asks it for all 6 sides and interns the (meta, icons) combination as
+     * a render key above 15, so every distinct combination is baked once.
+     */
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
         return getIcon(side, LegacyMetaBlock.meta(world, new BlockPos(x, y, z)));
+    }
+
+    @Override
+    protected boolean hasWorldRenderKey() {
+        return overrides("getIcon", IBlockAccess.class, int.class, int.class, int.class, int.class);
+    }
+
+    private record WorldIcons(int meta, IIcon[] icons) {}
+    private final java.util.Map<String, Integer> worldKeyIds = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.List<WorldIcons> worldKeys = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    @Override
+    public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
+        if (!(state instanceof net.minecraftforge.common.property.IExtendedBlockState ext) || !hasWorldRenderKey()) return state;
+        return ext.withProperty(RENDER_KEY, worldKey(world, pos, LegacyMetaBlock.meta(state)));
+    }
+
+    @SideOnly(Side.CLIENT)
+    private int worldKey(IBlockAccess world, BlockPos pos, int meta) {
+        IIcon[] icons = new IIcon[6];
+        StringBuilder sb = new StringBuilder().append(meta);
+        boolean differs = false;
+        for (int side = 0; side < 6; side++) {
+            IIcon ic;
+            try {
+                ic = getIcon(world, pos.getX(), pos.getY(), pos.getZ(), side);
+            } catch (RuntimeException e) {
+                ic = null;
+            }
+            IIcon plain = getIcon(side, meta);
+            icons[side] = ic;
+            if (ic != plain) differs = true;
+            sb.append('|').append(ic == null ? "" : ic.getIconName());
+        }
+        if (!differs) return meta;
+        return worldKeyIds.computeIfAbsent(sb.toString(), k -> {
+            synchronized (worldKeys) {
+                worldKeys.add(new WorldIcons(meta, icons));
+                return 15 + worldKeys.size();
+            }
+        });
+    }
+
+    @Override
+    public int getArchaicRenderKey(IBlockState state) {
+        if (state instanceof net.minecraftforge.common.property.IExtendedBlockState ext) {
+            Integer k = ext.getValue(RENDER_KEY);
+            if (k != null) return k;
+        }
+        return LegacyMetaBlock.meta(state);
+    }
+
+    @Override
+    public int getArchaicBaseKey(int key) {
+        return key < 16 ? key : worldKeys.get(key - 16).meta();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getArchaicIcon(int side, int key) {
+        return key < 16 ? getIcon(side, key) : worldKeys.get(key - 16).icons()[side];
     }
 
     // ---- 1.12 bridges -------------------------------------------------------------------------------------------
