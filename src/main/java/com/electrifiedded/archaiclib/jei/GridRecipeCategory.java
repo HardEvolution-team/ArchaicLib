@@ -26,6 +26,12 @@ class GridRecipeCategory implements IRecipeCategory<GridRecipeCategory.Wrapper> 
         }
 
         @Override
+        public void drawInfo(Minecraft mc, int w, int h, int mx, int my) {
+            int y = h - recipe.footer.size() * 10;
+            for (String l : recipe.footer) { mc.fontRenderer.drawString(l, 0, y, 0x404040); y += 10; }
+        }
+
+        @Override
         public void getIngredients(IIngredients ingredients) {
             ingredients.setInputLists(VanillaTypes.ITEM, recipe.inputs);
             ingredients.setOutput(VanillaTypes.ITEM, recipe.output);
@@ -39,7 +45,7 @@ class GridRecipeCategory implements IRecipeCategory<GridRecipeCategory.Wrapper> 
 
     GridRecipeCategory(ArchaicJei.GridCategory cat, IGuiHelper gui) {
         this.cat = cat;
-        this.background = gui.createBlankDrawable(cat.width * 18 + 60, Math.max(cat.height * 18, 26));
+        this.background = gui.createBlankDrawable(cat.width * 18 + 60, Math.max(cat.height * 18, 26) + cat.footerLines * 10);
         this.slot = gui.getSlotDrawable();
         this.icon = cat.catalyst.isEmpty() ? null : gui.createDrawableIngredient(cat.catalyst);
     }
@@ -79,6 +85,7 @@ class GridRecipeCategory implements IRecipeCategory<GridRecipeCategory.Wrapper> 
 
     @Override
     public void drawExtras(Minecraft mc) {
+
         for (int y = 0; y < cat.height; y++) for (int x = 0; x < cat.width; x++) slot.draw(mc, x * 18, y * 18);
         slot.draw(mc, outX(), outY());
         mc.fontRenderer.drawString("->", cat.width * 18 + 15, outY() + 5, 0x404040);

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.63.1
+### Fixed
+- 1.7 tools/swords (`isFull3D`) baked through `ArchaicItem.registerMetaTexture` (model `<item>/meta_<n>`) got `item/generated` instead of `item/handheld`: they were held like flat items in third person.
+
+## 1.63.0
+### Added
+- `IItemRenderer.ignoresHandSide()`: two-handed 1.7 first-person renderers (draw both arms themselves) get the unmirrored main-hand transform in the off hand too.
+
+## 1.62.0
+Also contains everything from 1.56.0-1.61.0 (not published separately): `LegacyItems17`, `LegacySheetPotion`, world-aware 1.7 `getIcon` in LegacyBlock models, `LegacyBlockLeaves` + `LegacyTreeGen`, `client.model.LegacyObjModel`, `legacy.item.LegacyArmor` (needed by Thaumcraft 4 Legacy).
+### Added
+- `jei.ArchaicJei.GridRecipe.footer(String...)` + `GridCategory.footer(int)`: extra text lines under a JEI grid recipe (vis/essentia cost etc.).
+
 ## 1.61.0
 ### Added
 - `legacy.item.LegacyArmor`: 1.7 `ItemArmor` shape (int armor type 0-3, `getArmorTexture17`/`getArmorModel17` with the 1.7 slot, `prepare` part visibility, `material()` with 1.7 reduction order, dye-colour NBT helpers).

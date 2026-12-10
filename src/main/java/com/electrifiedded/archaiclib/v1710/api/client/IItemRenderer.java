@@ -29,5 +29,13 @@ public interface IItemRenderer {
         return false;
     }
 
+    /**
+     * True if the first-person renderer draws both hands itself (1.7 two-handed items like the TC4 Thaumometer): the left/off
+     * hand then gets the same unmirrored, centered transform as the main hand.
+     */
+    default boolean ignoresHandSide() {
+        return false;
+    }
+
     void renderItem(ItemRenderType type, ItemStack item, Object... data);
 }

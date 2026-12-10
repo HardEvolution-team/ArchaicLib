@@ -81,6 +81,10 @@ public class ArchaicModelLoader implements ICustomModelLoader {
 
     /** 1.7 isFull3D() items (swords, tools, setFull3D weapons) were held like tools: 1.12 needs item/handheld. */
     private static ResourceLocation parentFor(ResourceLocation itemName) {
+        // ArchaicItem.registerMetaTexture names models "<item>/meta_<n>": strip that to find the item
+        String p = itemName.getPath();
+        int slash = p.lastIndexOf("/meta_");
+        if (slash > 0) itemName = new ResourceLocation(itemName.getNamespace(), p.substring(0, slash));
         net.minecraft.item.Item item = net.minecraft.item.Item.REGISTRY.getObject(itemName);
         try {
             if (item != null && item.isFull3D()) return ITEM_HANDHELD;

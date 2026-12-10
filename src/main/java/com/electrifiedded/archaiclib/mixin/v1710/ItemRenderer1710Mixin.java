@@ -24,7 +24,7 @@ public class ItemRenderer1710Mixin {
         IItemRenderer r = ArchaicTEISR.rendererFor(stack, IItemRenderer.ItemRenderType.EQUIPPED_FIRST_PERSON);
         if (r == null) return;
         EnumHandSide side = hand == EnumHand.MAIN_HAND ? player.getPrimaryHand() : player.getPrimaryHand().opposite();
-        ArchaicTEISR.renderFirstPerson(player, hand, side == EnumHandSide.LEFT, swingProgress, stack, equipProgress, r);
+        ArchaicTEISR.renderFirstPerson(player, hand, side == EnumHandSide.LEFT && !r.ignoresHandSide(), swingProgress, stack, equipProgress, r);
         ci.cancel();
     }
 

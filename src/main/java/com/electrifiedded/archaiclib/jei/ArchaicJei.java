@@ -27,6 +27,13 @@ public final class ArchaicJei {
         public final List<List<ItemStack>> inputs;
         public final ItemStack output;
         public final boolean shapeless;
+        /** extra already-localised text lines drawn under the grid (cost etc.); needs {@link GridCategory#footer(int)} */
+        public final List<String> footer = new ArrayList<>();
+
+        public GridRecipe footer(String... lines) {
+            Collections.addAll(footer, lines);
+            return this;
+        }
 
         public GridRecipe(int width, int height, List<List<ItemStack>> inputs, ItemStack output, boolean shapeless) {
             this.width = width;
@@ -59,6 +66,7 @@ public final class ArchaicJei {
         public final ItemStack catalyst;
         public final Supplier<List<GridRecipe>> recipes;
         /** container for the "+" button (null: none), first grid slot index, first player inventory slot index */
+        public int footerLines;
         public Class<? extends Container> container;
         public int gridSlotStart, playerSlotStart;
 
@@ -71,6 +79,12 @@ public final class ArchaicJei {
             this.height = height;
             this.catalyst = catalyst;
             this.recipes = recipes;
+        }
+
+        /** reserve room for n text lines of {@link GridRecipe#footer} */
+        public GridCategory footer(int lines) {
+            this.footerLines = lines;
+            return this;
         }
 
         public GridCategory transfer(Class<? extends Container> container, int gridSlotStart, int playerSlotStart) {
