@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.64.0
+### Added
+- `legacy.client.LegacyConnectedTextures`: the common 1.7 47-tile connected texture scheme (8 neighbours in the face plane -> tile 0..46), for world-aware `getIcon` overrides of `LegacyBlock`.
+- `legacy.entity.LegacyTravel.travelToDimension(entity, dim, x, y, z)`: 1.7 `travelToDimension` + `setPositionAndUpdate` without the vanilla nether-portal search.
+### Fixed
+- LegacyBlock models with bounds outside 0..1 (1.7 oversized blocks such as 4x4 floor runes) stretch the whole icon over that axis like 1.7 RenderBlocks, instead of reading past the sprite.
+
 ## 1.63.1
 ### Fixed
 - 1.7 tools/swords (`isFull3D`) baked through `ArchaicItem.registerMetaTexture` (model `<item>/meta_<n>`) got `item/generated` instead of `item/handheld`: they were held like flat items in third person.

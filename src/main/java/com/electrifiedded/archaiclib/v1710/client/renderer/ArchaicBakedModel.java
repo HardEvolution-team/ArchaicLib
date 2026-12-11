@@ -301,6 +301,9 @@ public class ArchaicBakedModel implements IBakedModel {
                 case NORTH, SOUTH -> new float[]{x1, 16 - y2, x2, 16 - y1};
                 default -> new float[]{z1, 16 - y2, z2, 16 - y1};
             };
+            // 1.7 RenderBlocks: bounds outside 0..1 on an axis stretch the whole icon over that axis (oversized blocks)
+            if (uv[0] < 0 || uv[2] > 16) { uv[0] = 0; uv[2] = 16; }
+            if (uv[1] < 0 || uv[3] > 16) { uv[1] = 0; uv[3] = 16; }
             boolean touches = switch (f) {
                 case DOWN -> y1 <= 0;
                 case UP -> y2 >= 16;
