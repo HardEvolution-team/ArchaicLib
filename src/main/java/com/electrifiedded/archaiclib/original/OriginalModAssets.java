@@ -49,6 +49,20 @@ public final class OriginalModAssets {
      * the jar's {@code originalDomain}; that original domain itself is then no longer exposed, so it cannot
      * clash with the real mod of that name. Call it in the mod constructor, before the first resource reload.
      */
+    /** Rewrites a served original resource: (asset path "assets/ns/...", bytes) -> new bytes (or the same). */
+    public interface Transformer { byte[] apply(String assetPath, byte[] data); }
+    private static final List<Transformer> TRANSFORMERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Runs on every resource the original-jar pack serves (client), e.g. 1.20 model/blockstate json -> 1.12. */
+    public static void addTransformer(Transformer t) { TRANSFORMERS.add(t); }
+
+    public static byte[] transform(String assetPath, byte[] data) {
+        for (Transformer t : TRANSFORMERS) {
+            try { data = t.apply(assetPath, data); } catch (RuntimeException e) { org.apache.logging.log4j.LogManager.getLogger("ArchaicLib/Original").warn("Transformer failed on {}", assetPath, e); }
+        }
+        return data;
+    }
+
     public static void mapDomain(String portDomain, String originalDomain) {
         DOMAIN_MAP.put(portDomain.toLowerCase(Locale.ROOT), originalDomain.toLowerCase(Locale.ROOT));
     }
@@ -295,11 +309,20 @@ public final class OriginalModAssets {
     /**
      * Read a raw file of the original jar of {@code portModId} (any path, e.g. {@code assets/x/data/1.dat}),
      * on either side - for data files (schematics, tables) a 1.7 mod read with getResourceAsStream.
-     * Requires a prior {@link #require}. Returns null when the jar or the entry is missing.
+     * Without a {@link #require} for {@code portModId} (ports of permissively licensed mods that bundle the
+     * original's files) the path is read from the classpath, i.e. the port's own jar.
+     * Returns null when the jar or the entry is missing.
      */
     public static synchronized byte[] readOriginal(String portModId, String path) {
         Requirement req = REQUIREMENTS.get(portModId);
-        if (req == null || req.jar == null) return null;
+        if (req == null) {
+            try (InputStream in = OriginalModAssets.class.getClassLoader().getResourceAsStream(path)) {
+                return in == null ? null : readAll(in);
+            } catch (IOException ex) {
+                return null;
+            }
+        }
+        if (req.jar == null) return null;
         try (ZipFile zip = new ZipFile(req.jar)) {
             ZipEntry e = zip.getEntry(path);
             if (e == null) {

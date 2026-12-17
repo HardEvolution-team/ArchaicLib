@@ -86,7 +86,7 @@ public final class OriginalJarResourcePack implements IResourcePack {
         } else if (OriginalModAssets.isRemapped(ns)) {
             return null; // the original domain is only reachable under its port name
         }
-        String req = ("assets/" + ns + "/" + loc.getPath()).toLowerCase(Locale.ROOT);
+        String req = ("assets/" + ns + "/" + loc.getPath()).toLowerCase(Locale.ROOT).replace("/block/../", "/");
         String alias = OriginalModAssets.aliasFor(req);
         String target = alias != null ? alias : req;
         if (target.isEmpty()) return null;
@@ -135,7 +135,8 @@ public final class OriginalJarResourcePack implements IResourcePack {
         String entry = entryFor(loc);
         if (entry == null) throw new FileNotFoundException(loc.toString());
         ZipFile z = zip();
-        return new ByteArrayInputStream(OriginalModAssets.readAll(z.getInputStream(z.getEntry(entry))));
+        byte[] data = OriginalModAssets.readAll(z.getInputStream(z.getEntry(entry)));
+        return new ByteArrayInputStream(OriginalModAssets.transform("assets/" + loc.getNamespace() + "/" + loc.getPath(), data));
     }
 
     @Override

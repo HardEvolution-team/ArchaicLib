@@ -18,3 +18,5 @@ archaiclib.originals.retry_ok=Done! Restart the game to apply.
 archaiclib.originals.retry_fail=%s file(s) still failed - please download them manually.
 
 archaiclib.jei.materials=Materials:
+
+effect.archaiclib.darkness=Darkness

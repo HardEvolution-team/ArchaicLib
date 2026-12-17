@@ -1,5 +1,128 @@
 # Changelog
 
+## 2.17.64
+### Added (modern backports)
+- `modern.entity.HunterMobility`: movement brain for horror hunters without block breaking/placing - wall climbing only where it leads somewhere, ladders/vines both ways, crawl-gap detection, fast real swimming (steer, dive, climb out), overhang/ledge mantle (beats the "pillar + blocks around it" trick), straight approach when the path runs out, stuck watchdog (repath, hop, opening search, mantle; `stuckLevel()`).
+- `modern.entity.HunterNavigate`: climber navigator that plans through water.
+### Changed
+- Babaika forks use HunterMobility (climbing no longer needs a target, swimming for every fork, `BabaikaNavigate` extends `HunterNavigate`).
+
+## 2.16.64
+### Fixed (modern backports: freezes when a horror mob hits you)
+- New `modern.client.ClientWarmup`: textures and geo models are loaded a little each tick once a world is open, not in the frame they are first needed. `ModernOverlays.fullscreen` / `frames` register their pictures automatically (Antlers blood, Hybrid VX jumpscare frames, Anomaly jumpscare), `ModernOverlays.preload(...)` for pictures a port binds itself; `RenderGeoEntity` parses its geo + animation files and compiles display lists ahead.
+- `ModernPostEffects`: each post shader is built once and swapped in and out instead of being recompiled every time the condition starts (`loadShader` hitch); a shader the player picked is still left alone.
+- `ModernWorld.heightNoLeaves`, `HorrorFx.distantSound`, `HorrorFx.spawnAround` never load or generate a chunk (spawns up to 80 blocks away could generate terrain on the server thread); `spawnAround` returns null there.
+
+## 2.15.64
+### Added (modern backports)
+- `modern.horror.StalkerSense`: player view cone + line of sight (`seenBy`, `watcher`, `exposed`), cover spots no player can see (`hiddenSpot`), spots out of view but in line of sight (`revealSpot`), `behind`, `intercept`, `ground`, `snuffLights` (torches go out, mobGriefing).
+- `modern.horror.Hearing`: player noises per dimension (mining, placing, fighting, doors/chests, sprinting, jumping; sneaking halves them), `heard(world, at, range, maxAge)`, `loudness(player, ticks)`.
+- `modern.horror.VictimMemory`: per-player persisted counters for escalating monsters.
+### Changed (babaika forks: Goatman/Cave Dweller, Steve Dweller, Assimilator, Frank Mimicker, Hydra, Pale Hound)
+- Smarter stalking (config `smart_ai`, default on): creeps from cover to cover where nobody sees it, freezes when glimpsed, slips back into cover if watched, follows noises, peeks out to be spotted, walks up behind a player who keeps their back turned; puts out torches as it passes (`douse_lights`).
+- During a stare: look away and it may be closer when you look back (`stare_creep_chance`).
+- After fleeing it may hide and come back once instead of leaving (`flee_return_chance`).
+- Chase: a target that broke line of sight for 3 s finds it waiting ahead of them (once per chase).
+- Spawns never in a player's view; cave noises come from the creature's direction; mining/fighting/running brings the next spawn sooner (`hearing_range`).
+### Fixed
+- Babaika target goals kept running after the attack target was cleared, so a creature could not be spotted again.
+
+## 2.14.64
+### Fixed (modern backports)
+- `potion.ModernEffects` Darkness: fog now follows 1.19 `DarknessFogFunction` (end = lerp(blend, render distance, 15), start = 0.75 * end) with a 1 s fade; was a pulsing fog down to 6 blocks that hid dark mobs completely.
+### Added (modern backports)
+- `block.ModernAssetFixer`: 1.13 flattening table for vanilla texture names in converted models (oak_planks -> planks_oak, logs, leaves, doors, wool/terracotta/glass/concrete colors, stone bricks...), plus `textureAlias(modern, legacy)` for extras.
+
+## 2.13.64
+### Added (modern backports)
+- `modern.gui.ModernMenus`/`ModernMenu` + client `GuiModernMenu`: MCreator 1.20 "GUI with slots" on a 1.12 container: custom slots by MCreator index (input/output/display), player inventory, background images, ImageButtons to server logic, "while open" tick, on-take and on-close procedures, input items returned on close.
+
+## 2.12.64
+### Added (modern backports)
+- `modern.gui.ModernGuis` + `modern.client.ModernScreens`/`GuiModern`/`GuiImageBook`: MCreator 1.20 "GUI with menu" screens without containers: server opens a client screen by id, tracks the open one (`isOpen` = `containerMenu instanceof XMenu`), button presses go to per-screen server handlers; base screen with MCreator blit/label/ImageButton coordinates; image page book with arrows.
+
+## 2.11.64
+### Added (modern backports)
+- `modern.world.ModernTrees`: 1.20 `minecraft:tree` features (straight/cherry trunk, blob/cherry foliage, attached_to_leaves decorator) as 1.12 generators for saplings and worldgen.
+
+## 2.10.64
+### Added (modern backports)
+- `ModernItem.onUse/onUseOnBlock/onHurtEnemy` and `ModernTools.Sword.onHurtEnemy/onUse`: 1.20 item procedures as lambdas.
+
+## 2.9.64
+### Fixed
+- `ModernBlock`: boolean properties default to false like 1.20 (1.12 picked true).
+
+## 2.8.64
+### Added (modern backports)
+- `modern.block.ModernBehavior`: MCreator procedure slots as lambdas on `ModernBlock`/`ModernFlower`/`ModernPane` (`behavior().onTick/tickEvery/onAdded/onCollide/onUse/onNeighbor/onBroken/onDisplay/power`) + state helpers (`copyProps`, `getInt`, `with`, `direction`).
+### Changed
+- `ModernPillar` passes right-clicks without an axe to the block's behaviour.
+
+## 2.7.64
+### Added (modern backports)
+- `modern.block.ModernAssetFixer`: serves 1.20 block/item assets of an original jar to 1.12 (model parents mapped to 1.12 twins, vanilla texture folders, blockstate keys re-sorted/cleaned/expanded for the 1.12 block, multipart `when` cleaned, wall none/low/tall, button face+facing).
+- `OriginalModAssets.addTransformer`: rewrite resources served from original jars.
+- `modern.block` families under 1.20 property names: `ModernBlock` (any properties incl. MCreator `blockstate`, meta packing, placement modes, per-state shapes), `ModernPillar` (axe stripping), `ModernSlab`+`ModernSlabItem`, `ModernStairs`, `ModernWall`, `ModernFence`, `ModernFenceGate`, `ModernDoor`, `ModernTrapDoor`, `ModernButton`, `ModernPressurePlate`, `ModernPane`, `ModernLeaves`, `ModernSapling`, `ModernFlower`, `ModernDoublePlant`; `ModernSpec` = 1.20 block properties; `ModernProps` = 1.20 property names.
+- `modern.block.ModernContent`: registers blocks/items under 1.20 ids with items, translation keys, tab and item models.
+
+## 2.6.64
+### Added (modern backports)
+- `modern.data.PlayerVars`: MCreator player variables per namespace (`PlayerVars.of(player, ns).get/set/add/countDown/getBool/getString`), saved in the player's data, kept on death/dimension change and synced to the owning client.
+- `modern.net.ModernNet`: lib network channel; `particles(world, id, x, y, z, count, dx, dy, dz, speed)` = 1.20 `ServerLevel.sendParticles` for modern vanilla ids and registered `ModernParticles` types.
+- `ModernParticles.spawnAny(...)`: spawn by modern id (campfire smoke, poof, drips, ash, soul...) or registered type.
+- `modern.horror.FearMeter`: a per-player fear meter with tiers, natural/dark/day rates, sleep/fishing/food relief, sources that raise it, panic attacks and an event table (`on(ticks, rollsPerTier, action)`).
+- `modern.horror.HorrorFx`: vanish, "who looks at this entity" (`watcher`, `looksAt` with block occlusion), `facingEachOther`, distant sounds, hold a victim in front, spawn in front / around a player.
+- `modern.horror.Breach`: break glass in a box and restore it later (saved), bash wooden doors.
+- `modern.entity.ModernFreeze`: 1.17 powder-snow freezing (ticks frozen, slowness, damage, client frost overlay).
+- `ModernOverlays`: animated frame overlays (`frames`, `seq`), frost, custom drawers, inventory-screen HUD (`inventory`), `blit`.
+- `modern.client.ModernPostEffects`: post shader while a condition holds, FOV override (`fovWhile`, `jitter`).
+- `EntityGeoMob`: synced state animation (`setStateAnimation`, `stateAnim(controller)`) for MCreator "set animation" procedures.
+
+## 2.5.64
+### Added (modern backports)
+- `modern.world.ModernFeatures`: 1.18+ placed features from a biome modifier (rarity_filter/count, in_square, heightmap WORLD_SURFACE or OCEAN_FLOOR, biome filter, simple_block) as a 1.12 world generator.
+- `modern.world.ModernGameRules`: mod game rules (1.14+ GameRules.register). The rule is added to each world when it loads, so `/gamerule` works and the value is saved.
+- `modern.client.ModernOverlays`: MCreator full-screen overlays (a texture stretched over the screen while a condition holds, optional alpha function).
+- `modern.client.ModernParticles`: 1.14+ sprite-set particles. The frames are stitched into the block atlas; frame cycling or age-stretched frames, size, lifetime, gravity.
+- `ModernTemplate.Options.ignore(...)` / `ModernStructures.Single.ignore(...)`: the 1.20 block_ignore processor for any block ids.
+- `modern.entity.ModernGoals.when(goal, condition)`: MCreator goals with a condition procedure (checked in canUse and canContinueToUse), mutex bits kept.
+- `ModernWorld.within(...)`: entity search that stays cheap for MCreator's huge boxes (players from the player list, the loaded entity list past 256 blocks). `nearest` and `any` use it.
+- `modern.block.BlockModernFacing`: MCreator rotatable custom-model block (facing, per-facing pixel shapes, fixed drop, render layer).
+- `modern.entity.ModernSpawns`: SpawnPlacements-style spawn predicates that replace the vanilla rule; `unique(...)` = MCreator NONE(X, size).
+- `EntityGeoMob.isAggressive()`: synced "has a target" flag (1.19 Mob.isAggressive) for client animation predicates.
+- `ModernMobs.replace(old, factory)`: variant swap (despawn + summon in place).
+- `OriginalModAssets.readOriginal` reads from the classpath when the port registered no original (ports of permissively licensed mods ship the original's data files). Template and loot loading go through it.
+
+## 2.4.64
+### Added (modern backports)
+- `modern.babaika`: a factory for Cave Dweller-style stalker mobs ("babaika"). `BabaikaSpec` holds everything a fork changes (ids, sounds, render scale, head bone, stats, config defaults, behaviour switches); `BabaikaFactory.register(mod, event, spec, EntityClass)` sets up the config file, sounds, entity + egg, spawn/noise timers, the `/<modid>` test command and the geo renderer with the eyes glow. A port is now a 25-line mod class plus its assets.
+- Shared behaviour covers Goatman and the upstream Cave Dweller 1.6 additions (fights back when hurt, non-player targets, shield disabling, noise-to-target option), plus per-fork switches: Pale Hound (smashes fragile blocks, swims, hunts mobs, flees with Darkness when hurt or burning, wolf ambience, armor) and Hydra (stalks towards players, ring teleport, close spawns without a path).
+- Spawner counts live babaikas once a second instead of every tick.
+
+## 2.3.64
+### Fixed (modern backports)
+- Glowing geo layers (`LayerGeoGlow`, 1.20 RenderType.eyes) were dimmed by the world light when Exterminatus is installed: it overrides the fullbright lightmap coords. Without a shader pack the glow pass now turns the lightmap off, so eyes are fully bright at night; with a pack it still goes through the eyes stage. Debug switch `-Darchaiclib.debugGlow=true` tints glow layers green.
+
+## 2.2.64
+### Added (modern backports)
+- `modern.world.ModernTemplate`: 1.17+ structure templates (.nbt) read from a port's original jar and placed in a 1.12 world with rotation, block_ignore-air, beard_box (box cleared, ground layer bearded down), chest loot tables, container items, bed colours and entities (villagers keep their mapped profession). Works inside lag-free `ChunkStagedGen` jobs.
+- `modern.world.ModernBlockStates`: flattened 1.13+ block states -> 1.12 (colour, wood and stone families, slabs/stairs/walls, props copied by name, closest look for blocks 1.12 lacks: deepslate, blackstone, basalt, tuff, lanterns, froglights...). Overridable per id.
+- `modern.world.ModernItems`: 1.13+ item ids -> 1.12 item + meta (block items through ModernBlockStates), 1.20 stack NBT.
+- `modern.world.ModernLoot`: 1.20 loot tables from the original jar converted to 1.12 LootTables (items mapped, set_potion -> set_nbt, pool names, unknown functions dropped); `fill(world, id, inventory, rand)`.
+- `modern.world.ModernStructures`: data-driven structures (structure_set random_spread with the exact 1.20 chunk math) as a world generator: random rotation, MOTION_BLOCKING_NO_LEAVES surface, biome predicate, config switch.
+- `modern.entity.ModernVillagers` + `modern.client.ModernVillagerSkins`: 1.14+ professions with BasicItemListing trades per level; the 1.14 overlay texture is layered over the 1.12 villager / zombie villager skin at runtime.
+
+## 2.1.64
+New version scheme: 2.X.Y, where X counts the modern-backport track (mods from 1.16-1.21 brought down to 1.12) and Y the old-port track (1.5-1.8 mods, was 1.64.0). Ports that require archaiclib 1.x keep working.
+### Added (modern backports, new `modern` package)
+- `modern.geo`: own GeckoLib-format engine, no GeckoLib dependency. `GeoModel` (Bedrock .geo.json 1.12.0+: per-face and box UV, bone/cube pivots and rotations, inflate, mirror), `GeoAnimation` (.animation.json: rotation/position/scale, pre/post, all GeckoLib easings with args, catmullrom, step, loop/once/hold_on_last_frame), `Molang` (math.*, query.anim_time/life_time, variables; constants folded), `GeoAnimator` (GeckoLib-style controllers with transition blending and pose hooks).
+- `modern.geo.client`: `RenderGeoEntity` (RenderLivingBase-based, so hurt flash, death tilt and layers stay vanilla; bones as display lists), `LayerGeoGlow` (1.20 RenderType.eyes), `GeoResources` (loads through resource packs and original jars, cleared on F3+T).
+- `compat.ExterminatusCompat`: emissive layers are drawn inside Exterminatus' eyes stage, so shader packs (Illuminatus) treat them as glowing. No-op without Exterminatus.
+- `modern.entity.EntityGeoMob` (synced one-shot animations and texture variant, damage immunities by 1.20 damage type), `ModernMobs` (lookAt, moveTo, 1.20 damage type keys), `ModernPlayers` (gamemode checks, grant advancement, stop sounds).
+- `modern.world.ModernWorld` (nearest/any in AABB.ofSize, MOTION_BLOCKING_NO_LEAVES height, isDay, visual lightning, play sound by id, MCreator raycast, spreadplayers), `modern.tags.ModernBlockTags` (1.13+ block tags as predicates), `modern.data.ModernVars` (MCreator map variables as WorldSavedData), `modern.util.ServerWork` (queueServerWork).
+- `modern.potion.ModernEffects.DARKNESS` (`archaiclib:darkness`): the 1.19 Darkness effect, a black pulsing fog that closes in around the player.
+
 ## 1.64.0
 ### Added
 - `legacy.client.LegacyConnectedTextures`: the common 1.7 47-tile connected texture scheme (8 neighbours in the face plane -> tile 0..46), for world-aware `getIcon` overrides of `LegacyBlock`.
