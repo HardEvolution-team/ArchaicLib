@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.21.64
+### Added (modern backports)
+- `MeshEmitter.trianglesLit` + `MeshEmitter.LIT` vertex format: per-vertex packed light (lightmap), for long meshes that span many blocks (1.17+ `light` argument of `VertexConsumer.vertex`).
+
+## 2.20.64
+### Added (modern backports)
+- `modern.entity.ModernSerializers.VEC3D`: exact double Vec3 data-manager serializer. Vanilla `ROTATIONS` wraps values with `% 360` and must not carry positions.
+
+## 2.19.64
+### Added (modern backports)
+- `modern.world.VoxelQuery`: block-exact collision queries for creatures that run their own physics (wall/ceiling crawlers, IK walkers): solid / full-cube tests, collision boxes, DDA raycast through partial shapes, nearest-surface probe with a blended normal. JOML vectors; unloaded chunks read as stone, so probes never load chunks.
+- `modern.client.MeshEmitter`: immediate triangle output for CPU-skinned or deformed meshes (the 1.12 stand-in for a 1.17+ `VertexConsumer` loop), with per-triangle filter and computed UVs.
+
+## 2.18.64
+### Fixed (modern backports)
+- `HunterMobility` watchdog only judges a mob that is trying to move: standing still on purpose (stare, freeze, peek, ambush) was treated as stuck and got path clears, random hops, side steps and mantle teleports.
+- Wall climbing starts only after 3 ticks pressed into the wall and only when the path does not go around it (corner clipping started climbs on walls it was rounding).
+- Straight approach only after 10 ticks without a path, instead of overriding the move target every tick between repaths.
+- Unstuck hop goes roughly towards the goal, not in a random direction.
+- `HunterNavigate` is a ground navigator now: the vanilla climber navigator kept walking straight at a stale target after every failed or cleared path, into walls.
+
 ## 2.17.64
 ### Added (modern backports)
 - `modern.entity.HunterMobility`: movement brain for horror hunters without block breaking/placing - wall climbing only where it leads somewhere, ladders/vines both ways, crawl-gap detection, fast real swimming (steer, dive, climb out), overhang/ledge mantle (beats the "pillar + blocks around it" trick), straight approach when the path runs out, stuck watchdog (repath, hop, opening search, mantle; `stuckLevel()`).

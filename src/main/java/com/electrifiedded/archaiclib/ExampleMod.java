@@ -39,6 +39,7 @@ public class ExampleMod {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        com.electrifiedded.archaiclib.modern.entity.ModernSerializers.init();
         LOGGER.info("Hello From {}!", Reference.MOD_NAME);
         LOGGER.info("Proxy is {}", proxy);
         com.electrifiedded.archaiclib.original.OriginalModAssets.setGameDir(net.minecraftforge.fml.common.Loader.instance().getConfigDir().getParentFile());

@@ -51,7 +51,7 @@ public class HunterMobility {
     public Supplier<Vec3d> goalOverride;
 
     private boolean climbing, gap;
-    private int ceilingTicks, mantleCd, windowTicks, stuck, openCd;
+    private int ceilingTicks, mantleCd, windowTicks, stuck, openCd, bumpTicks, noPathTicks;
     private double wx, wy, wz;
 
     public HunterMobility(EntityLiving mob) {
@@ -108,15 +108,22 @@ public class HunterMobility {
         boolean wet = mob.isInWater() || mob.isInLava();
         if (wet && canSwim) swim(next != null ? next : fin, fin);
 
-        // climbing
+        // climbing: only after pressing into the wall for a few ticks, and only when the path does not simply
+        // go around it (corner clipping used to start climbs on walls it was rounding)
         boolean goalUp = fin != null && fin.y > mob.posY + 0.9;
+        bumpTicks = mob.collidedHorizontally ? bumpTicks + 1 : 0;
+        boolean hasPath = !mob.getNavigator().noPath();
+        boolean pathUp = hasPath && next != null && next.y > mob.posY + 0.6;
         boolean wantClimb = false;
-        if (canClimb && climbGate.get() && fin != null && mob.collidedHorizontally && !gap && !wet) {
-            wantClimb = goalUp || dir != null && wallTop(feet.offset(dir)) <= maxWall;
+        if (canClimb && climbGate.get() && fin != null && mob.collidedHorizontally && !gap && !wet
+                && (climbing || bumpTicks >= 3)) {
+            boolean worth = goalUp || pathUp || !hasPath || stuck > 0;
+            wantClimb = worth && (goalUp || dir != null && wallTop(feet.offset(dir)) <= maxWall);
         }
         climbing = wantClimb;
-        // no path left (target on a pillar, behind a wall): walk straight at it, the wall/pillar gets climbed
-        if (fin != null && pursuing.get() && mob.getNavigator().noPath() && !wet
+        // no path for a while (target on a pillar, behind a wall): walk straight at it, the wall gets climbed
+        noPathTicks = hasPath ? 0 : noPathTicks + 1;
+        if (fin != null && noPathTicks > 10 && pursuing.get() && !wet
                 && mob.getDistanceSq(fin.x, fin.y, fin.z) > 2.0)
             mob.getMoveHelper().setMoveTo(fin.x, fin.y, fin.z, 1.0);
         // ladders / vines: up and down without bumping into anything
@@ -136,7 +143,11 @@ public class HunterMobility {
             else mantleCd = 20;
         }
 
-        watchdog(fin, feet, goalUp);
+        // the watchdog only judges a mob that is trying to move; standing still on purpose (stare, freeze,
+        // peek, ambush) used to be "stuck" and got hops, side steps and teleports
+        boolean intends = hasPath || mob.getMoveHelper().isUpdating() || noPathTicks > 10 && pursuing.get();
+        if (intends) watchdog(fin, feet, goalUp);
+        else { stuck = 0; windowTicks = 0; wx = mob.posX; wy = mob.posY; wz = mob.posZ; }
     }
 
     private void swim(@Nullable Vec3d steer, @Nullable Vec3d fin) {
@@ -181,7 +192,8 @@ public class HunterMobility {
             case 2:
                 if (mob.onGround || mob.isInWater()) {
                     mob.motionY = 0.42;
-                    double a = mob.getRNG().nextDouble() * Math.PI * 2;
+                    double dx = fin.x - mob.posX, dz = fin.z - mob.posZ, l = Math.sqrt(dx * dx + dz * dz) + 1e-3;
+                    double a = Math.atan2(dz, dx) + (mob.getRNG().nextDouble() - 0.5) * 1.6; // roughly towards it
                     mob.motionX += Math.cos(a) * 0.2;
                     mob.motionZ += Math.sin(a) * 0.2;
                 }
