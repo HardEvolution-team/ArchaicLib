@@ -26,8 +26,10 @@ public class ArchaicJeiPlugin implements IModPlugin {
             int h = 20;
             for (ArchaicJei.InfoEntry e : c.entries.get()) {
                 InfoRecipeCategory.Wrapper w = new InfoRecipeCategory.Wrapper(e, c.width);
-                list.add(w);
-                h = Math.max(h, w.height);
+                for (InfoRecipeCategory.Wrapper pw : w.paginate(InfoRecipeCategory.MAX_H)) {
+                    list.add(pw);
+                    h = Math.max(h, pw.height);
+                }
             }
             INFO_WRAPPERS.put(c.uid, list);
             registry.addRecipeCategories(new InfoRecipeCategory(c, h, registry.getJeiHelpers().getGuiHelper()));

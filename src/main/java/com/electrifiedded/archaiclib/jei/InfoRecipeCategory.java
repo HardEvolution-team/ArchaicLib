@@ -34,6 +34,8 @@ import java.util.List;
 class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> {
 
     static final int CELL = 17, TITLE_H = 11, ENTITY_W = 58, MIN_TOP = 64;
+    /** pages taller than this are split (text continues on extra pages) so the JEI window fits at big GUI scales */
+    static final int MAX_H = 140;
 
     static final class Wrapper implements IRecipeWrapper {
         final ArchaicJei.InfoEntry e;
@@ -44,12 +46,45 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
         private Entity cached;
         private World cachedWorld;
         private boolean broken;
+        /** 0 = main page; n = text continuation page n of {@link #pages} */
+        int page;
+        int pages = 1;
 
         Wrapper(ArchaicJei.InfoEntry e, int width) {
             this.e = e;
             this.width = width;
             this.materials = e.materials();
             layout();
+        }
+
+        private Wrapper(Wrapper base, List<String> text, int page) {
+            this.e = base.e;
+            this.width = base.width;
+            this.materials = base.materials;
+            this.page = page;
+            this.text = text;
+            this.textY = TITLE_H + 2;
+            this.height = textY + text.size() * 10;
+        }
+
+        boolean continuation() {
+            return page > 0;
+        }
+
+        /** this page, plus text continuation pages when it is taller than maxH */
+        List<Wrapper> paginate(int maxH) {
+            List<Wrapper> out = new ArrayList<>();
+            out.add(this);
+            if (height <= maxH) return out;
+            int first = Math.max(0, (maxH - textY) / 10);
+            int per = Math.max(1, (maxH - TITLE_H - 2) / 10);
+            List<String> all = text;
+            text = new ArrayList<>(all.subList(0, Math.min(first, all.size())));
+            height = textY + text.size() * 10;
+            for (int i = first, n = 1; i < all.size(); i += per, n++)
+                out.add(new Wrapper(this, new ArrayList<>(all.subList(i, Math.min(all.size(), i + per))), n));
+            for (Wrapper w : out) w.pages = out.size();
+            return out;
         }
 
         private static int rows(int n, int perRow) {
@@ -130,7 +165,14 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
         @Override
         public void drawInfo(Minecraft mc, int w, int h, int mouseX, int mouseY) {
             FontRenderer f = mc.fontRenderer;
-            f.drawString(I18n.format(e.nameKey), 0, 1, 0x202020);
+            String name = I18n.format(e.nameKey);
+            if (pages > 1) name += " (" + (page + 1) + "/" + pages + ")";
+            f.drawString(f.trimStringToWidth(name, width), 0, 1, 0x202020);
+            if (continuation()) {
+                for (int i = 0; i < text.size(); i++) f.drawString(text.get(i), 0, textY + i * 10, 0x303030);
+                GL11.glColor4f(1F, 1F, 1F, 1F);
+                return;
+            }
             ArchaicJei.Layer l = currentLayer();
             int ex0 = width - ENTITY_W;
             if (l != null) {
@@ -193,6 +235,7 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
 
         @Override
         public List<String> getTooltipStrings(int mouseX, int mouseY) {
+            if (continuation()) return Collections.emptyList();
             ArchaicJei.Layer l = currentLayer();
             if (l == null) return Collections.emptyList();
             int gy = TITLE_H + 10;
@@ -245,6 +288,7 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
     @Override
     public void setRecipe(IRecipeLayout layout, Wrapper w, IIngredients ing) {
         IGuiItemStackGroup g = layout.getItemStacks();
+        if (w.continuation()) return;
         int per = w.perRow(), idx = 0;
         List<List<ItemStack>> in = ing.getInputs(VanillaTypes.ITEM);
         int nMat = w.materials.size();

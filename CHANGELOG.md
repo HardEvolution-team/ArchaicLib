@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.21.65
+### Fixed
+- JEI/HEI info pages taller than 140 px are split: the text continues on extra pages (title shows 1/2, 2/2...). Long descriptions no longer push the recipe window off the screen at big GUI scales.
+
 ## 2.21.64
 ### Added (modern backports)
 - `MeshEmitter.trianglesLit` + `MeshEmitter.LIT` vertex format: per-vertex packed light (lightmap), for long meshes that span many blocks (1.17+ `light` argument of `VertexConsumer.vertex`).
