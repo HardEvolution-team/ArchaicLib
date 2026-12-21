@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.22.66
+### Added (modern backports)
+- `original.OriginalCode`: runs engine-independent classes of an ARR original straight from the player's copy of the original jar (archaic_originals). A JSON spec lists the classes, type renames and bridge redirects for every Minecraft call; the classes are remapped with ASM and defined in the port's class loader, so the port ships none of that code and still behaves exactly like the original. `main` writes the same classes into a compile-only jar for the port's build.
+- `OriginalModAssets.jarOf(portModId)`.
+
+## 2.21.66
+### Added (old ports)
+- `legacy.util.ForgeDirection`: 1.7.10 ForgeDirection (offsets, opposites, rotation, VALID_DIRECTIONS) with EnumFacing/BlockPos conversions.
+- `foundry` package: shared machine-mod foundation for the RotaryCraft family ports (filled step by step).
+
 ## 2.21.65
 ### Fixed
 - JEI/HEI info pages taller than 140 px are split: the text continues on extra pages (title shows 1/2, 2/2...). Long descriptions no longer push the recipe window off the screen at big GUI scales.

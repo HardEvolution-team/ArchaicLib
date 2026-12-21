@@ -313,6 +313,12 @@ public final class OriginalModAssets {
      * original's files) the path is read from the classpath, i.e. the port's own jar.
      * Returns null when the jar or the entry is missing.
      */
+    /** The original jar found for {@code portModId}, or null (not required / not present). */
+    public static synchronized File jarOf(String portModId) {
+        Requirement req = REQUIREMENTS.get(portModId);
+        return req == null ? null : req.jar;
+    }
+
     public static synchronized byte[] readOriginal(String portModId, String path) {
         Requirement req = REQUIREMENTS.get(portModId);
         if (req == null) {
