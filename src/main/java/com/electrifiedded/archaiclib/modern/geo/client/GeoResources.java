@@ -74,5 +74,6 @@ public final class GeoResources {
         for (GeoModel m : MODELS.values()) if (m != null) GeoRenderer.release(m);
         MODELS.clear();
         ANIMS.clear();
+        GeoDesigns.clear();
     }
 }

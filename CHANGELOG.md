@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.24.67
+### Added (modern backports)
+- Switchable designs for geo entities: `RenderGeoEntity.designs(() -> "_new")` picks `*_new` model, animation, texture and glow files and falls back to the original ones (`GeoDesigns`).
+
 ## 2.23.67
 ### Fixed
 - JEI/HEI info pages with a structure grid, materials and tool slots could still stick out of the screen at big GUI scales (only the text was moved to a second page). Whole blocks now continue on following pages and a page is at most 128 px tall.

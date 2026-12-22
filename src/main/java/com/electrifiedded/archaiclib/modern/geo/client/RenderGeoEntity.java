@@ -34,6 +34,7 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
     protected float scale = 1;
     private final GeoAnimator.Pose pose = new GeoAnimator.Pose();
     private GeoModel frameModel;
+    private java.util.function.Supplier<String> design;
 
     public RenderGeoEntity(RenderManager rm, ResourceLocation model, ResourceLocation anim, GeoAnimator<T> animator,
                            Function<T, ResourceLocation> texture, float shadow) {
@@ -42,9 +43,9 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
         this.mainModel = new Adapter();
         // parse geo + animations and compile display lists before the mob first shows up / attacks
         com.electrifiedded.archaiclib.modern.client.ClientWarmup.task(() -> {
-            GeoModel m = GeoResources.model(modelLoc);
+            GeoModel m = model();
             if (m != null) GeoRenderer.warm(m);
-            GeoResources.animations(animLoc);
+            GeoResources.animations(design(animLoc));
         });
     }
 
@@ -58,10 +59,16 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
 
     public RenderGeoEntity<T> scale(float s) { scale = s; return this; }
 
-    public GeoModel model() { return GeoResources.model(modelLoc); }
+    /** switchable designs by file suffix ("" = original), asked every frame; see {@link GeoDesigns} */
+    public RenderGeoEntity<T> designs(java.util.function.Supplier<String> suffix) { design = suffix; return this; }
+
+    /** the file of the current design for a model / animation / texture location */
+    public ResourceLocation design(ResourceLocation base) { return design == null ? base : GeoDesigns.variant(base, design.get()); }
+
+    public GeoModel model() { return GeoResources.model(design(modelLoc)); }
 
     @Override
-    protected ResourceLocation getEntityTexture(T entity) { return texture.apply(entity); }
+    protected ResourceLocation getEntityTexture(T entity) { return design(texture.apply(entity)); }
 
     @Override
     public void doRender(T entity, double x, double y, double z, float yaw, float partialTicks) {
@@ -69,7 +76,7 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
         if (m == null) return;
         frameModel = m;
         if (animator != null) {
-            Map<String, GeoAnimation> anims = GeoResources.animations(animLoc);
+            Map<String, GeoAnimation> anims = GeoResources.animations(design(animLoc));
             animator.animate(entity, m, anims, (entity.ticksExisted + partialTicks) / 20.0, partialTicks, pose);
         } else {
             pose.v = new float[0];

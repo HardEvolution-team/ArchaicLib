@@ -26,7 +26,7 @@ public class LayerGeoGlow<T extends EntityLivingBase> implements LayerRenderer<T
 
     @Override
     public void doRenderLayer(T e, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch, float scale) {
-        ResourceLocation tex = texture.apply(e);
+        ResourceLocation tex = renderer.design(texture.apply(e));
         if (tex == null) return;
         float oldX = OpenGlHelper.lastBrightnessX, oldY = OpenGlHelper.lastBrightnessY;
         boolean shaders = ExterminatusCompat.shadersActive();
