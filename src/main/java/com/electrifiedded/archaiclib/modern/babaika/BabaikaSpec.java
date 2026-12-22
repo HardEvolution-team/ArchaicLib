@@ -50,6 +50,16 @@ public class BabaikaSpec {
     /** 1.20 "spotted" animation loop type: hold (most) or loop (Pale Hound, which also idles in it while chasing) */
     public boolean SPOTTED_LOOPS = false;
 
+    // ---- smart_ai temperament ----
+    /** appearances before it attacks */
+    public int ACTS_MIN = 1, ACTS_MAX = 3;
+    /** weights of what it does once seen: slip out of sight, the staring game, charge */
+    public double REACT_SLIP = 0.45, REACT_STARE = 0.35, REACT_CHARGE = 0.2;
+    /** chance that an act is walking up behind the player instead of showing itself */
+    public double CREEP_CHANCE = 0.3;
+    /** chance that it breaks off once when the victim is nearly dead, to come back later */
+    public double TOY_CHANCE = 0.6;
+
     // ---- config defaults (the original ServerConfig values) ----
     public int SPAWN_MIN = 300, SPAWN_MAX = 600, SPAWN_COOLDOWN = 1200;
     public double COOLDOWN_CHANCE = 0.4;

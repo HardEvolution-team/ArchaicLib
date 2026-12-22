@@ -1,8 +1,10 @@
 package com.electrifiedded.archaiclib.modern.entity;
 
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.pathfinding.PathFinder;
 import net.minecraft.pathfinding.PathNavigateGround;
 import net.minecraft.pathfinding.PathNodeType;
+import net.minecraft.pathfinding.WalkNodeProcessor;
 import net.minecraft.world.World;
 
 /**
@@ -15,6 +17,14 @@ public class HunterNavigate extends PathNavigateGround {
         super(e, w);
         setCanSwim(true);
         e.setPathPriority(PathNodeType.WATER, 0f);
+    }
+
+    /** called from the super constructor: no fields here */
+    @Override
+    protected PathFinder getPathFinder() {
+        nodeProcessor = new WalkNodeProcessor();
+        nodeProcessor.setCanEnterDoors(true);
+        return new HunterPathFinder(nodeProcessor, 1500);
     }
 
     @Override

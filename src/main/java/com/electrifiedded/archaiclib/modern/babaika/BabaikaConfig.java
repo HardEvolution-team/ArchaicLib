@@ -88,14 +88,12 @@ public final class BabaikaConfig {
     @C("Depth Strider (movement speed in water) bonus") @RangeD(min = 0, max = 3)
     public double depth_strider_bonus;
 
-    @C("Smarter stalking: creeps closer only where the player cannot see it, freezes when glimpsed, follows noises, comes back after fleeing, flanks a lost target")
+    @C("Encounter AI: stalks unseen, shows itself, plays the staring game, hunts by sight and searches when it loses you. false = the original mod's behaviour")
     public boolean smart_ai;
     @C("While stalking unseen it puts out torches near the player (needs mobGriefing)")
     public boolean douse_lights;
-    @C("Chance that after fleeing it hides and comes back instead of leaving") @RangeD(min = 0, max = 1)
-    public double flee_return_chance;
-    @C("Chance per look-away during a stare that it is suddenly closer when you look back") @RangeD(min = 0, max = 1)
-    public double stare_creep_chance;
+    @C("smart_ai: top chase speed in blocks per second (a sprinting player runs 5.6), 0 = only movement_speed counts") @RangeD(min = 0, max = 40)
+    public double chase_speed_limit;
     @C("How far it hears mining, fighting, doors and sprinting (blocks, scaled by noise loudness)") @RangeI(min = 0, max = 128)
     public int hearing_range;
 
@@ -138,8 +136,7 @@ public final class BabaikaConfig {
         depth_strider_bonus = 1.5;
         smart_ai = true;
         douse_lights = true;
-        flee_return_chance = 0.35;
-        stare_creep_chance = 0.3;
+        chase_speed_limit = 7.5;
         hearing_range = 40;
     }
 

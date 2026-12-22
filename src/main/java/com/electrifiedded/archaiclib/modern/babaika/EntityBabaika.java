@@ -41,8 +41,10 @@ public abstract class EntityBabaika extends EntityGeoMob {
     public Roll currentRoll = Roll.STROLL;
     public boolean isFleeing, hasSpawned, pleaseStopMoving, targetIsFacingMe;
     private int ticksTillRemove, chaseSoundClock, voidHits;
-    /** smart AI: how often it already hid and came back after fleeing */
-    public int returns;
+    /** smart_ai: null = the original goals */
+    public BabaikaBrain brain;
+    double brainSpeed = 0.5;
+    private int lowFor;
     private boolean playedFlee, playedSpotted, startedChaseSound, playedDeath;
 
     public final BabaikaSpec spec;
@@ -113,13 +115,26 @@ public abstract class EntityBabaika extends EntityGeoMob {
     protected void initEntityAI() {}
 
     protected void initBabaikaAI() {
+        if (cfg.smart_ai) {
+            brain = new BabaikaBrain(this);
+            if (spec.BREAK_BLOCKS) tasks.addTask(1, new BabaikaAI.BreakBlocks(this));
+            else if (cfg.can_break_door) tasks.addTask(1, new BabaikaAI.BreakDoor(this));
+            // without this the pathfinder treats a closed door as a wall and it never gets to break one
+            ((net.minecraft.pathfinding.PathNavigateGround) getNavigator()).setBreakDoors(cfg.can_break_door);
+            tasks.addTask(2, brain);
+            if (spec.WILD) {
+                targetTasks.addTask(3, new net.minecraft.entity.ai.EntityAINearestAttackableTarget<>(this, net.minecraft.entity.EntityLiving.class, 10, true, false,
+                        e -> !(e instanceof EntityBabaika) && brain.victim() == null));
+                tasks.addTask(4, new net.minecraft.entity.ai.EntityAIAttackMelee(this, 0.85, true));
+            }
+            return;
+        }
         if (spec.BREAK_BLOCKS) tasks.addTask(1, new BabaikaAI.BreakBlocks(this));
         else if (cfg.can_break_door) tasks.addTask(2, new BabaikaAI.BreakDoor(this));
         tasks.addTask(1, new BabaikaAI.Chase(this));
         tasks.addTask(1, new BabaikaAI.Flee(this, spec.FLEE_SECONDS, spec.FLEE_SPEED));
         tasks.addTask(2, new BabaikaAI.BreakInvis(this));
         tasks.addTask(2, new BabaikaAI.Stare(this));
-        if (cfg.smart_ai && !spec.STALKER && !spec.WILD) tasks.addTask(3, new BabaikaAI.Creep(this));
         tasks.addTask(spec.STALKER ? 3 : 4, spec.STALKER ? new BabaikaAI.Stalk(this, 0.35) : new BabaikaAI.Stroll(this, 0.35));
         if (spec.UPSTREAM_16) targetTasks.addTask(0, new BabaikaAI.HurtBy(this));
         targetTasks.addTask(1, new BabaikaAI.TargetTooClose(this, spec.TOO_CLOSE));
@@ -178,7 +193,14 @@ public abstract class EntityBabaika extends EntityGeoMob {
         if (CRAWLING.equals(key) || CROUCHING.equals(key)) refreshDimensions();
     }
 
-    public double getSpeedModifier() { return isCrawling() ? 0.35 : isCrouchingCD() ? 0.6 : 0.85; }
+    public void setSpotted(boolean b) { dataManager.set(SPOTTED, b); }
+    public void setFleeing(boolean b) { isFleeing = b; dataManager.set(FLEEING, b); }
+
+    public double getSpeedModifier() {
+        // v grows with the square: crouched about 3/4, crawling about 1/2 of the standing speed
+        if (brain != null) return brainSpeed * (isCrawling() ? 0.7 : isCrouchingCD() ? 0.87 : 1);
+        return isCrawling() ? 0.35 : isCrouchingCD() ? 0.6 : 0.85;
+    }
 
     public void reRoll() { currentRoll = Roll.values()[rand.nextInt(3)]; }
 
@@ -190,49 +212,6 @@ public abstract class EntityBabaika extends EntityGeoMob {
         setPositionAndUpdate(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
     }
 
-    /**
-     * Smart AI: while the player looks away it is suddenly nearer, on the line towards them, outside their view
-     * cone, so it is just there when they look back. Needs a free standing spot; false when none.
-     */
-    public boolean creepCloser(EntityPlayer p, double factor, double minDist) {
-        double d = getDistance(p);
-        if (d * factor < minDist) return false;
-        for (int i = 0; i < 6; i++) {
-            double f = factor + (rand.nextDouble() - 0.5) * 0.2, side = (rand.nextDouble() - 0.5) * 4;
-            Vec3d dir = new Vec3d(posX - p.posX, 0, posZ - p.posZ).normalize();
-            double x = p.posX + dir.x * d * f - dir.z * side, z = p.posZ + dir.z * d * f + dir.x * side;
-            BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.ground(world, new BlockPos(x, posY, z), 6, height);
-            if (g == null) continue;
-            Vec3d head = new Vec3d(g.getX() + 0.5, g.getY() + height * 0.9, g.getZ() + 0.5);
-            if (com.electrifiedded.archaiclib.modern.horror.StalkerSense.inCone(p, head, 70)) continue;
-            relocate(g);
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Smart AI: instead of leaving after a flee it hides out of sight 18-32 blocks from the player and starts
-     * stalking again (once per creature, flee_return_chance).
-     */
-    public boolean tryRegroup() {
-        EntityLivingBase t = getAttackTarget();
-        if (!cfg.smart_ai || returns > 0 || !(t instanceof EntityPlayer) || rand.nextDouble() >= cfg.flee_return_chance) return false;
-        BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.hiddenSpot(world, (EntityPlayer) t, null, height, 18, 32, false, 20);
-        if (g == null) return false;
-        returns++;
-        relocate(g);
-        currentRoll = Roll.STROLL;
-        isFleeing = false;
-        playedFlee = playedSpotted = startedChaseSound = false;
-        dataManager.set(FLEEING, false);
-        dataManager.set(SPOTTED, false);
-        setAggressive(false);
-        setAttackTarget(null);
-        ticksTillRemove = Math.max(ticksTillRemove, 90 * 20);
-        return true;
-    }
-
     public void disappear() {
         playAround(spec.DISAPPEAR);
         setDead();
@@ -242,12 +221,13 @@ public abstract class EntityBabaika extends EntityGeoMob {
 
     @Override
     public void onUpdate() {
-        if (!world.isRemote && --ticksTillRemove <= 0) disappear();
+        if (!world.isRemote && --ticksTillRemove <= 0) { if (brain != null) brain.leave(); else disappear(); }
         EntityLivingBase target = getAttackTarget();
         if (target != null) targetIsFacingMe = isLookingAtMe(target, false);
 
         if (!world.isRemote) {
             if (!pleaseStopMoving) hm.tick();
+            if (brain != null) posture(); else {
             BlockPos pos = new BlockPos(this);
             boolean above1 = solid(pos.up()), above2 = solid(pos.up(2)), above3 = solid(pos.up(3));
             EnumFacing facing = getHorizontalFacing();
@@ -259,15 +239,51 @@ public abstract class EntityBabaika extends EntityGeoMob {
             boolean crouch = above2 || !oSolid && !oAbove && (oAbove2 || facingSolid && above3);
             boolean crawl = hm.gapAhead() && !hm.isClimbing() || above1 || !oSolid && oAbove || facingSolid && above2;
             if (isAggressive() || isFleeing) dataManager.set(SPOTTED, false);
-            dataManager.set(CLIMBING, hm.isClimbing());
             dataManager.set(CROUCHING, crouch);
             setCrawling(crawl);
+            }
+            dataManager.set(CLIMBING, hm.isClimbing());
         }
-        if (isSpotted()) playSpottedSound();
+        if (isSpotted() && brain == null) playSpottedSound();
         refreshDimensions();
         getNavigator().setSpeed(getSpeedModifier());
         super.onUpdate();
     }
+
+    /**
+     * smart_ai: as low as the next two steps of its path need, and up again half a second later. The original
+     * looked at the block it happened to face, so it dropped to a crawl at every corner of a two-high tunnel.
+     */
+    private void posture() {
+        BlockPos feet = new BlockPos(posX, posY + 0.1, posZ);
+        int need = clearance(feet, feet.getY());
+        net.minecraft.pathfinding.Path path = getNavigator().getPath();
+        if (path != null && !hm.isClimbing())
+            for (int i = path.getCurrentPathIndex(); i < Math.min(path.getCurrentPathLength(), path.getCurrentPathIndex() + 2); i++) {
+                net.minecraft.pathfinding.PathPoint q = path.getPathPointFromIndex(i);
+                if (Math.abs(q.x - feet.getX()) > 2 || Math.abs(q.z - feet.getZ()) > 2 || Math.abs(q.y - feet.getY()) > 1) break;
+                int top = Math.max(q.y, feet.getY());
+                need = Math.min(need, Math.min(clearance(new BlockPos(q.x, q.y, q.z), top), clearance(feet, top)));
+            }
+        else if (hm.gapAhead() && !hm.isClimbing()) need = 1;
+        int now = isCrawling() ? 1 : isCrouchingCD() ? 2 : 3;
+        if (need > now && --lowFor > 0) return;
+        lowFor = 10;
+        if (need == now) return;
+        dataManager.set(CROUCHING, need == 2);
+        setCrawling(need == 1);
+    }
+
+    /** free blocks (1..3) in p's column counted from height {@code from} */
+    private int clearance(BlockPos p, int from) {
+        int n = 1;
+        while (n < 3 && hm.passable(new BlockPos(p.getX(), from + n, p.getZ()))) n++;
+        return n;
+    }
+
+    /** it takes no fall damage: a drop is a way down, not a wall */
+    @Override
+    public int getMaxFallHeight() { return cfg != null && cfg.smart_ai ? 10 : super.getMaxFallHeight(); }
 
     /** 1.20 BlockState.isSolid (legacy "material is solid") */
     public boolean solid(BlockPos p) { return world.getBlockState(p).getMaterial().blocksMovement(); }
@@ -322,7 +338,9 @@ public abstract class EntityBabaika extends EntityGeoMob {
             return false;
         }
         if (src == DamageSource.FALL) return false;
-        return super.attackEntityFrom(src, amount);
+        boolean hit = super.attackEntityFrom(src, amount);
+        if (hit && brain != null && !world.isRemote && isEntityAlive()) brain.hurt(src.getTrueSource());
+        return hit;
     }
 
     @Override
@@ -392,7 +410,22 @@ public abstract class EntityBabaika extends EntityGeoMob {
         chaseSoundClock--;
     }
 
+    private int fleeSoundAt = -1000, stingAt = -1000;
+
+    /** smart_ai: the "spotted" shriek, at most once in 5 s */
+    public void stingSpotted() {
+        if (ticksExisted - stingAt < 100) return;
+        stingAt = ticksExisted;
+        playEntity(spec.SPOTTED, 3f, 1f);
+    }
+
     public void playFleeSound() {
+        if (brain != null) {
+            if (ticksExisted - fleeSoundAt < 400) return;
+            fleeSoundAt = ticksExisted;
+            playEntity(pick(spec.FLEE), 3f, 1f);
+            return;
+        }
         if (playedFlee) return;
         playEntity(pick(spec.FLEE), 3f, 1f);
         playedFlee = true;
@@ -407,7 +440,7 @@ public abstract class EntityBabaika extends EntityGeoMob {
     @Override
     protected void playStepSound(BlockPos pos, Block block) {
         super.playStepSound(pos, block);
-        if (spec.STEP.length > 0) playEntity(pick(spec.STEP), 1f, 1f);
+        if (spec.STEP.length > 0) playEntity(pick(spec.STEP), brain != null && !isAggressive() ? 0.35f : 1f, 1f);
     }
 
     @Override

@@ -1,11 +1,11 @@
 project_id = 1792300
-jar = "build/libs/archaiclib-2.21.65.jar"
+jar = "build/libs/archaiclib-2.23.66.jar"
 changelog = "CHANGELOG.md"
 changelog_type = "markdown"
 changelog_latest_only = true
 release_type = "release"
 game_versions = ["1.12.2", "Forge", "Client", "Server", "Java 21", "Java 25"]
-display_name = "ArchaicLib 2.21.65"
+display_name = "ArchaicLib 2.23.66"
 
 [dependencies]
 

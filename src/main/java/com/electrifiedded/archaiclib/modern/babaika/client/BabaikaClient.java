@@ -23,8 +23,8 @@ public final class BabaikaClient {
                 .controller("controller", 3, (e, c) -> {
                     BlockPos p = new BlockPos(e);
                     boolean mv = moving(e);
-                    if (e.solid(p.up()) || e.isCrawling() && e.solid(p)) return Request.loop(s.anim("crawl"));
-                    if (e.solid(p.up(2))) return Request.loop(s.anim(mv ? "crouch_run_new" : "crouch_idle"));
+                    if (e.cfg.smart_ai ? e.isCrawling() : e.solid(p.up()) || e.isCrawling() && e.solid(p)) return Request.loop(s.anim("crawl"));
+                    if (e.cfg.smart_ai ? e.isCrouchingCD() : e.solid(p.up(2))) return Request.loop(s.anim(mv ? "crouch_run_new" : "crouch_idle"));
                     if (e.isAggressive()) return mv ? Request.loop(s.anim("new_run")) : spotted(s, true);
                     if (e.isFleeingSynced()) return Request.loop(s.anim(mv ? "flee" : "run_idle"));
                     if (!e.isSpotted() || mv) return Request.loop(s.anim(mv ? "calm_move" : "calm_idle"));

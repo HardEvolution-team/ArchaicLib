@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.66
+### Changed (modern backports)
+- `modern.babaika`: `smart_ai` is now one mind (`BabaikaBrain`) instead of tweaks on top of the original goals. It plays an encounter in acts: stalk, show itself, staring game, creep up behind, hunt by sight, search, slip away. `smart_ai=false` keeps the original goals. New `BabaikaSpec` temperament fields (ACTS_*, REACT_*, CREEP_CHANCE, TOY_CHANCE), config `chase_speed_limit`, command `mode`; removed `flee_return_chance`, `stare_creep_chance`.
+### Added (modern backports)
+- `modern.entity.HunterPathFinder`: A* with a 1500 node budget, used by `HunterNavigate`. The vanilla finder stops after 200 nodes, so in caves hunters got stubs of paths and ran into walls.
+### Fixed (modern backports)
+- Babaikas: posture follows the path instead of the block they face, closed doors count as a way in, no hits through walls, teleports only to places connected to the player, no vanishing in plain sight.
+
 ## 2.22.66
 ### Added (modern backports)
 - `original.OriginalCode`: runs engine-independent classes of an ARR original straight from the player's copy of the original jar (archaic_originals). A JSON spec lists the classes, type renames and bridge redirects for every Minecraft call; the classes are remapped with ASM and defined in the port's class loader, so the port ships none of that code and still behaves exactly like the original. `main` writes the same classes into a compile-only jar for the port's build.

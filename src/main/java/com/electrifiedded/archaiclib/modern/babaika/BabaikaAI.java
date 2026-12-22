@@ -19,7 +19,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Arrays;
 
-/** The original goals, on 1.12 EntityAIBase. Mutex 1 = MOVE, 2 = LOOK, target tasks use 1 = TARGET. */
+/** The original goals (smart_ai=false; otherwise {@link BabaikaBrain}), on 1.12 EntityAIBase. Mutex 1 = MOVE, 2 = LOOK, target tasks use 1 = TARGET. */
 final class BabaikaAI {
     private BabaikaAI() {}
 
@@ -34,8 +34,7 @@ final class BabaikaAI {
         private final EntityBabaika cd;
         private final int maxSpeedReached = 3 * 20;
         private long lastCheck;
-        private int ticksUntilLeave, ticksUntilNextAttack, speedUp, unseen;
-        private boolean flanked;
+        private int ticksUntilLeave, ticksUntilNextAttack, speedUp;
         private EntityLivingBase previousTarget;
 
         Chase(EntityBabaika cd) {
@@ -79,8 +78,6 @@ final class BabaikaAI {
         public void resetTask() {
             if (!cd.spec.spawner.isValidTarget(cd.getAttackTarget())) cd.setAttackTarget(null);
             speedUp = 0;
-            unseen = 0;
-            flanked = false;
             previousTarget = null;
             cd.setAggressive(false);
             cd.getDataManager().set(EntityBabaika.CRAWLING, false);
@@ -95,7 +92,6 @@ final class BabaikaAI {
             if (!cd.spec.spawner.isValidTarget(target)) return;
             Path path = cd.getNavigator().getPath();
             fixPath(path);
-            if (flank(target)) return;
             BlockPos tp = new BlockPos(target);
             boolean targetMoved = path != null && path.getFinalPathPoint() != null && dist(path.getFinalPathPoint(), tp) > 2;
             if (path == null || targetMoved || path.isFinished() && !shouldClimb(path) || cd.ticksExisted % 20 == 0) {
@@ -117,22 +113,6 @@ final class BabaikaAI {
             }
             ticksUntilLeave--;
             if (speedUp < maxSpeedReached) speedUp++;
-        }
-
-        /**
-         * Smart AI: a target that broke line of sight for 3 s and is 14+ blocks away finds it waiting ahead of
-         * them, out of sight around the corner they run to (once per chase).
-         */
-        private boolean flank(EntityLivingBase target) {
-            unseen = cd.canEntityBeSeen(target) ? 0 : unseen + 1;
-            if (!cd.cfg.smart_ai || flanked || unseen < 60 || !(target instanceof EntityPlayer) || cd.getDistance(target) < 14) return false;
-            flanked = true;
-            Vec3d ahead = com.electrifiedded.archaiclib.modern.horror.StalkerSense.intercept(target, 40);
-            BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.hiddenSpot(cd.world, (EntityPlayer) target, ahead, cd.height, 7, 14, false, 16);
-            if (g == null) return false;
-            cd.relocate(g);
-            unseen = 0;
-            return true;
         }
 
         /** Pale Hound: burning (5 %) or below half health (10 %) it breaks off, blinding the target with Darkness */
@@ -195,7 +175,6 @@ final class BabaikaAI {
         public void updateTask() {
             EntityLivingBase target = cd.getAttackTarget();
             if (shouldLeave && !cd.targetIsFacingMe) {
-                if (cd.tryRegroup()) return;
                 cd.disappear();
                 return;
             }
@@ -261,12 +240,6 @@ final class BabaikaAI {
             if (t == null) { cd.disappear(); return; }
             boolean looking = cd.targetIsFacingMe && t.canEntityBeSeen(cd);
             if (wasNotLooking && looking) lookedAt++;
-            // smart AI: you look away, you look back - it is closer
-            if (!wasNotLooking && !looking && cd.cfg.smart_ai && t instanceof EntityPlayer
-                    && cd.getRNG().nextDouble() < cd.cfg.stare_creep_chance && cd.creepCloser((EntityPlayer) t, 0.6, 6)) {
-                wasNotLooking = true;
-                return;
-            }
             if (lookedAt > lookedAtMax && (cd.spec.UPSTREAM_16 || !looking)) {
                 if (!looking && cd.getRNG().nextDouble() < 0.1) cd.disappear();
                 else if (cd.getRNG().nextDouble() < 0.3) cd.pickRoll(Arrays.asList(Roll.CHASE, Roll.FLEE));
@@ -285,108 +258,6 @@ final class BabaikaAI {
     }
 
     // ------------------------------------------------------------------ small ones
-
-    /**
-     * Smart AI stalking (replaces the blind stroll): picks the nearest player and creeps from cover to cover
-     * where no player can see it, freezes the moment it is glimpsed, snuffs torches as it passes, follows
-     * noises when nobody is near, peeks out now and then to be spotted, and walks up behind a player who keeps
-     * their back turned (TargetTooClose then turns it into a chase).
-     */
-    static final class Creep extends EntityAIBase {
-        private final EntityBabaika cd;
-        private EntityPlayer victim;
-        private BlockPos noise;
-        private int repath, frozen, peekCd, douseCd, waited;
-
-        Creep(EntityBabaika cd) {
-            this.cd = cd;
-            setMutexBits(3);
-            peekCd = 400 + cd.getRNG().nextInt(600);
-            douseCd = 100;
-        }
-
-        private boolean active() { return !cd.isInvisible() && cd.currentRoll == Roll.STROLL && cd.getAttackTarget() == null; }
-
-        private EntityPlayer pick() {
-            return cd.world.getClosestPlayer(cd.posX, cd.posY, cd.posZ, 80, cd.spec.spawner::isValidPlayer);
-        }
-
-        @Override
-        public boolean shouldExecute() {
-            if (!active()) return false;
-            victim = pick();
-            if (victim != null) return true;
-            com.electrifiedded.archaiclib.modern.horror.Hearing.Noise n = com.electrifiedded.archaiclib.modern.horror.Hearing.heard(cd.world, cd.getPositionVector(), cd.cfg.hearing_range, 200);
-            noise = n == null ? null : n.pos;
-            return noise != null;
-        }
-
-        @Override
-        public boolean shouldContinueExecuting() { return active() && (victim != null && cd.spec.spawner.isValidPlayer(victim) || noise != null); }
-
-        @Override
-        public void startExecuting() { repath = 0; frozen = 0; waited = 0; }
-
-        @Override
-        public void resetTask() { victim = null; noise = null; cd.getNavigator().clearPath(); }
-
-        @Override
-        public void updateTask() {
-            if (victim == null || cd.ticksExisted % 40 == 0) { EntityPlayer p = pick(); if (p != null) { victim = p; noise = null; } }
-            if (victim == null) { followNoise(); return; }
-            if (!cd.spec.spawner.isValidPlayer(victim)) { victim = null; return; }
-
-            // glimpsed in the corner of their eye: stand stock still and stare back
-            if (com.electrifiedded.archaiclib.modern.horror.StalkerSense.seenBy(victim, cd, 60)) {
-                cd.getNavigator().clearPath();
-                cd.motionX = cd.motionZ = 0;
-                cd.getLookHelper().setLookPositionWithEntity(victim, 10f, cd.getVerticalFaceSpeed());
-                // watched for long: slip back into cover
-                if (++frozen > 100 && cd.getRNG().nextInt(40) == 0) {
-                    BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.hiddenSpot(cd.world, victim, cd.getPositionVector(), cd.height, 10, 28, false, 10);
-                    if (g != null) { cd.getNavigator().tryMoveToXYZ(g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 1.0); frozen = 0; }
-                }
-                return;
-            }
-            frozen = 0;
-
-            if (cd.cfg.douse_lights && --douseCd <= 0) {
-                douseCd = 120 + cd.getRNG().nextInt(240);
-                if (com.electrifiedded.archaiclib.modern.horror.StalkerSense.lit(cd.world, new BlockPos(cd), 6))
-                    com.electrifiedded.archaiclib.modern.horror.StalkerSense.snuffLights(cd.world, cd, new BlockPos(cd), 5, 1);
-            }
-
-            double d = cd.getDistance(victim);
-            double near = cd.spec.TOO_CLOSE + 4;
-            if (d <= near) {
-                cd.getLookHelper().setLookPositionWithEntity(victim, 10f, cd.getVerticalFaceSpeed());
-                waited++;
-                boolean backTurned = !com.electrifiedded.archaiclib.modern.horror.StalkerSense.inCone(victim, cd.getPositionEyes(1f), 100);
-                if (waited > 200 && backTurned) { cd.getNavigator().tryMoveToEntityLiving(victim, 1.0); return; }
-                if (--peekCd <= 0) {
-                    // step out where they will see it when they turn round
-                    peekCd = 600 + cd.getRNG().nextInt(900);
-                    BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.revealSpot(cd.world, victim, cd.height, near - 4, near + 4, 12);
-                    if (g != null) cd.getNavigator().tryMoveToXYZ(g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 1.0);
-                    return;
-                }
-                if (cd.getNavigator().noPath()) cd.getNavigator().clearPath();
-                return;
-            }
-            waited = 0;
-            if (--repath > 0 && !cd.getNavigator().noPath()) return;
-            repath = 30 + cd.getRNG().nextInt(30);
-            BlockPos g = com.electrifiedded.archaiclib.modern.horror.StalkerSense.hiddenSpot(cd.world, victim, cd.getPositionVector(), cd.height, near, Math.max(near + 2, d), true, 14);
-            if (g != null) cd.getNavigator().tryMoveToXYZ(g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 1.0);
-            else if (d > 40) cd.getNavigator().tryMoveToEntityLiving(victim, 1.0);
-        }
-
-        private void followNoise() {
-            if (noise == null) return;
-            if (cd.getNavigator().noPath() && !cd.getNavigator().tryMoveToXYZ(noise.getX() + 0.5, noise.getY(), noise.getZ() + 0.5, 1.0)
-                    || cd.getDistanceSq(noise) < 4) noise = null;
-        }
-    }
 
     static final class BreakInvis extends EntityAIBase {
         private final EntityBabaika cd;

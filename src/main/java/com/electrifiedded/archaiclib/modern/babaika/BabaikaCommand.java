@@ -11,14 +11,14 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.WorldServer;
 
-/** Test command: /cave_dweller timer | spawn [player] | noise [player] | list | roll <chase|stare|flee|stroll> */
+/** Test command: /cave_dweller timer | spawn [player] | noise [player] | list | mode <stalk|show|stare|creep|hunt|search|slip|leave>|roll <chase|stare|flee|stroll> */
 public class BabaikaCommand extends CommandBase {
     private final BabaikaSpec spec;
 
     BabaikaCommand(BabaikaSpec spec) { this.spec = spec; }
 
     @Override public String getName() { return spec.modid; }
-    @Override public String getUsage(ICommandSender s) { return "/" + spec.modid + " timer|spawn [player]|noise [player]|list|roll <chase|stare|flee|stroll>"; }
+    @Override public String getUsage(ICommandSender s) { return "/" + spec.modid + " timer|spawn [player]|noise [player]|list|mode <stalk|show|stare|creep|hunt|search|slip|leave>|roll <chase|stare|flee|stroll>"; }
     @Override public int getRequiredPermissionLevel() { return 2; }
 
     @Override
@@ -45,8 +45,8 @@ public class BabaikaCommand extends CommandBase {
                 for (Entity en : w.loadedEntityList)
                     if (en instanceof EntityBabaika && ((EntityBabaika) en).spec == spec) {
                         EntityBabaika c = (EntityBabaika) en;
-                        s.sendMessage(new TextComponentString(String.format("#%d %s roll=%s inv=%s aggr=%s flee=%s spotted=%s crawl=%s crouch=%s h=%.1f target=%s",
-                                c.getEntityId(), new BlockPos(c), c.currentRoll, c.isInvisible(), c.isAggressive(), c.isFleeingSynced(), c.isSpotted(),
+                        s.sendMessage(new TextComponentString(String.format("#%d %s mode=%s roll=%s inv=%s aggr=%s flee=%s spotted=%s crawl=%s crouch=%s h=%.1f target=%s",
+                                c.getEntityId(), new BlockPos(c), c.brain == null ? "-" : c.brain.mode(), c.currentRoll, c.isInvisible(), c.isAggressive(), c.isFleeingSynced(), c.isSpotted(),
                                 c.isCrawling(), c.isCrouchingCD(), c.height, c.getAttackTarget() == null ? "-" : c.getAttackTarget().getName())));
                     }
                 break;
@@ -54,6 +54,13 @@ public class BabaikaCommand extends CommandBase {
                 if (a.length < 2) throw new WrongUsageException(getUsage(s));
                 Roll r = Roll.valueOf(a[1].toUpperCase(java.util.Locale.ROOT));
                 for (Entity en : w.loadedEntityList) if (en instanceof EntityBabaika && ((EntityBabaika) en).spec == spec) ((EntityBabaika) en).currentRoll = r;
+                break;
+            case "mode":
+                if (a.length < 2) throw new WrongUsageException(getUsage(s));
+                BabaikaBrain.Mode m = BabaikaBrain.Mode.valueOf(a[1].toUpperCase(java.util.Locale.ROOT));
+                for (Entity en : w.loadedEntityList)
+                    if (en instanceof EntityBabaika && ((EntityBabaika) en).spec == spec && ((EntityBabaika) en).brain != null && ((EntityBabaika) en).brain.victim() != null)
+                        ((EntityBabaika) en).brain.set(m);
                 break;
             default:
                 throw new WrongUsageException(getUsage(s));
