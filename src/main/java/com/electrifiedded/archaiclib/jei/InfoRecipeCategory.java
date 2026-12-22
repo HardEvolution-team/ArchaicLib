@@ -34,8 +34,11 @@ import java.util.List;
 class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> {
 
     static final int CELL = 17, TITLE_H = 11, ENTITY_W = 58, MIN_TOP = 64;
-    /** pages taller than this are split (text continues on extra pages) so the JEI window fits at big GUI scales */
-    static final int MAX_H = 140;
+    /**
+     * Page height limit. At the smallest scaled screen (240 px) HEI leaves 143 px for a recipe plus 14 px of spacing,
+     * so anything taller sticks out of the window.
+     */
+    static final int MAX_H = 128;
 
     static final class Wrapper implements IRecipeWrapper {
         final ArchaicJei.InfoEntry e;
@@ -46,9 +49,11 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
         private Entity cached;
         private World cachedWorld;
         private boolean broken;
-        /** 0 = main page; n = text continuation page n of {@link #pages} */
+        /** page number, 0 = first */
         int page;
         int pages = 1;
+        /** which blocks this page draws; everything is on one page until {@link #paginate} splits it */
+        boolean showTop = true, showMats, showExtras;
 
         Wrapper(ArchaicJei.InfoEntry e, int width) {
             this.e = e;
@@ -57,34 +62,69 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
             layout();
         }
 
-        private Wrapper(Wrapper base, List<String> text, int page) {
+        private Wrapper(Wrapper base, int page) {
             this.e = base.e;
             this.width = base.width;
             this.materials = base.materials;
+            this.gridW = base.gridW;
+            this.gridH = base.gridH;
             this.page = page;
-            this.text = text;
-            this.textY = TITLE_H + 2;
-            this.height = textY + text.size() * 10;
+            this.showTop = false;
+            this.height = TITLE_H + 2;
         }
 
-        boolean continuation() {
-            return page > 0;
+        private boolean empty() {
+            return !showTop && !showMats && !showExtras && text.isEmpty();
         }
 
-        /** this page, plus text continuation pages when it is taller than maxH */
+        /**
+         * This page, or several when it is taller than maxH: the blocks (grid/preview, materials, extras, text lines)
+         * are moved whole onto following pages.
+         */
         List<Wrapper> paginate(int maxH) {
             List<Wrapper> out = new ArrayList<>();
             out.add(this);
             if (height <= maxH) return out;
-            int first = Math.max(0, (maxH - textY) / 10);
-            int per = Math.max(1, (maxH - TITLE_H - 2) / 10);
+            boolean mats = showMats, extras = showExtras;
             List<String> all = text;
-            text = new ArrayList<>(all.subList(0, Math.min(first, all.size())));
-            height = textY + text.size() * 10;
-            for (int i = first, n = 1; i < all.size(); i += per, n++)
-                out.add(new Wrapper(this, new ArrayList<>(all.subList(i, Math.min(all.size(), i + per))), n));
+            showMats = showExtras = false;
+            text = new ArrayList<>();
+            height = TITLE_H + topH + 2;
+            Wrapper cur = this;
+            if (mats) {
+                int h = 9 + rows(materials.size() + (e.output.isEmpty() ? 0 : 1), perRow()) * 18;
+                cur = cur.room(out, h, maxH);
+                cur.showMats = true;
+                cur.matY = cur.height + 9;
+                cur.height += h;
+            }
+            if (extras) {
+                int h = 9 + rows(e.extras.size(), perRow()) * 18;
+                cur = cur.room(out, h, maxH);
+                cur.showExtras = true;
+                cur.extraY = cur.height + 9;
+                cur.height += h;
+            }
+            for (String line : all) {
+                cur = cur.room(out, cur.text.isEmpty() ? 12 : 10, maxH);
+                if (cur.text.isEmpty()) {
+                    cur.textY = cur.height + 2;
+                    cur.height = cur.textY;
+                    cur.text = new ArrayList<>();
+                }
+                cur.text.add(line);
+                cur.height += 10;
+            }
             for (Wrapper w : out) w.pages = out.size();
             return out;
+        }
+
+        /** this page if a block of height h still fits (or the page is empty), else a new one */
+        private Wrapper room(List<Wrapper> out, int h, int maxH) {
+            if (empty() || height + h <= maxH) return this;
+            Wrapper w = new Wrapper(this, out.size());
+            out.add(w);
+            return w;
         }
 
         private static int rows(int n, int perRow) {
@@ -104,9 +144,11 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
             topH = Math.max(gh, e.entity != null ? MIN_TOP : (!e.icon.isEmpty() ? 34 : 0));
             int y = TITLE_H + topH + 2;
             matY = y + 9;
-            if (!materials.isEmpty() || !e.output.isEmpty()) y += 9 + rows(materials.size() + (e.output.isEmpty() ? 0 : 1), perRow()) * 18;
+            showMats = !materials.isEmpty() || !e.output.isEmpty();
+            showExtras = !e.extras.isEmpty();
+            if (showMats) y += 9 + rows(materials.size() + (e.output.isEmpty() ? 0 : 1), perRow()) * 18;
             extraY = y + 9;
-            if (!e.extras.isEmpty()) y += 9 + rows(e.extras.size(), perRow()) * 18;
+            if (showExtras) y += 9 + rows(e.extras.size(), perRow()) * 18;
             FontRenderer f = Minecraft.getMinecraft().fontRenderer;
             List<String> t = new ArrayList<>();
             for (String k : e.lines) {
@@ -168,11 +210,16 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
             String name = I18n.format(e.nameKey);
             if (pages > 1) name += " (" + (page + 1) + "/" + pages + ")";
             f.drawString(f.trimStringToWidth(name, width), 0, 1, 0x202020);
-            if (continuation()) {
-                for (int i = 0; i < text.size(); i++) f.drawString(text.get(i), 0, textY + i * 10, 0x303030);
-                GL11.glColor4f(1F, 1F, 1F, 1F);
-                return;
-            }
+            if (showTop) drawTop(mc, mouseX, mouseY);
+            if (showMats) f.drawString(I18n.format("archaiclib.jei.materials"), 0, matY - 9, 0x606060);
+            if (showExtras)
+                f.drawString(e.extrasLabelKey == null ? "" : I18n.format(e.extrasLabelKey), 0, extraY - 9, 0x606060);
+            for (int i = 0; i < text.size(); i++) f.drawString(text.get(i), 0, textY + i * 10, 0x303030);
+            GL11.glColor4f(1F, 1F, 1F, 1F);
+        }
+
+        private void drawTop(Minecraft mc, int mouseX, int mouseY) {
+            FontRenderer f = mc.fontRenderer;
             ArchaicJei.Layer l = currentLayer();
             int ex0 = width - ENTITY_W;
             if (l != null) {
@@ -225,17 +272,11 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
                 GlStateManager.disableDepth();
                 GlStateManager.popMatrix();
             }
-            if (!materials.isEmpty() || !e.output.isEmpty())
-                f.drawString(I18n.format("archaiclib.jei.materials"), 0, matY - 9, 0x606060);
-            if (!e.extras.isEmpty())
-                f.drawString(e.extrasLabelKey == null ? "" : I18n.format(e.extrasLabelKey), 0, extraY - 9, 0x606060);
-            for (int i = 0; i < text.size(); i++) f.drawString(text.get(i), 0, textY + i * 10, 0x303030);
-            GL11.glColor4f(1F, 1F, 1F, 1F);
         }
 
         @Override
         public List<String> getTooltipStrings(int mouseX, int mouseY) {
-            if (continuation()) return Collections.emptyList();
+            if (!showTop) return Collections.emptyList();
             ArchaicJei.Layer l = currentLayer();
             if (l == null) return Collections.emptyList();
             int gy = TITLE_H + 10;
@@ -288,23 +329,22 @@ class InfoRecipeCategory implements IRecipeCategory<InfoRecipeCategory.Wrapper> 
     @Override
     public void setRecipe(IRecipeLayout layout, Wrapper w, IIngredients ing) {
         IGuiItemStackGroup g = layout.getItemStacks();
-        if (w.continuation()) return;
         int per = w.perRow(), idx = 0;
         List<List<ItemStack>> in = ing.getInputs(VanillaTypes.ITEM);
         int nMat = w.materials.size();
-        for (int i = 0; i < nMat; i++, idx++) {
+        for (int i = 0; w.showMats && i < nMat; i++, idx++) {
             g.init(idx, true, (i % per) * 18, w.matY + (i / per) * 18);
             g.setBackground(idx, slot);
             g.set(idx, in.get(i));
         }
-        if (!w.e.output.isEmpty()) {
+        if (w.showMats && !w.e.output.isEmpty()) {
             int i = nMat;
             g.init(idx, false, (i % per) * 18, w.matY + (i / per) * 18);
             g.setBackground(idx, slot);
             g.set(idx, w.e.output);
             idx++;
         }
-        for (int i = 0; i < w.e.extras.size(); i++, idx++) {
+        for (int i = 0; w.showExtras && i < w.e.extras.size(); i++, idx++) {
             g.init(idx, true, (i % per) * 18, w.extraY + (i / per) * 18);
             g.setBackground(idx, slot);
             g.set(idx, in.get(nMat + i));

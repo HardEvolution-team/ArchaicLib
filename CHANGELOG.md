@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.23.67
+### Fixed
+- JEI/HEI info pages with a structure grid, materials and tool slots could still stick out of the screen at big GUI scales (only the text was moved to a second page). Whole blocks now continue on following pages and a page is at most 128 px tall.
+
 ## 2.23.66
 ### Changed (modern backports)
 - `modern.babaika`: `smart_ai` is now one mind (`BabaikaBrain`) instead of tweaks on top of the original goals. It plays an encounter in acts: stalk, show itself, staring game, creep up behind, hunt by sight, search, slip away. `smart_ai=false` keeps the original goals. New `BabaikaSpec` temperament fields (ACTS_*, REACT_*, CREEP_CHANCE, TOY_CHANCE), config `chase_speed_limit`, command `mode`; removed `flee_return_chance`, `stare_creep_chance`.
