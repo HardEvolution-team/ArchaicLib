@@ -1,0 +1,30 @@
+// A 10:1 transformer module: feed AC into p1/p2, take a tenth of it from s1/s2.
+// DC does not pass (after the inrush dies away). The primary has a fuse built in.
+{
+  "id": "step_down_transformer",
+  "name": "Transformer 10:1",
+  "color": "#4A3A2A",
+  "pins": [
+    { "name": "p1", "at": [0, 0] },
+    { "name": "p2", "at": [0, 2] },
+    { "name": "s1", "at": [4, 0] },
+    { "name": "s2", "at": [4, 2] }
+  ],
+  "body": { "from": [1, 0, 0], "to": [3, 2, 1] },
+  "components": [
+    { "id": "F1", "type": "fuse", "between": ["p1", "pf"], "tripCurrent": "2A", "tripTime": 1 },
+    { "id": "T1", "type": "transformer", "primary": ["pf", "p2"], "secondary": ["s1", "s2"],
+      "inductance": "5H", "ratio": 0.1, "coupling": 0.998,
+      "primaryResistance": 2, "secondaryResistance": 0.02,
+      "thermal": { "rth": 5, "cth": 400, "maxTemperature": 180 } }
+  ],
+  "controls": [
+    { "label": "Turns ratio", "component": "T1", "property": "secondaryInductance",
+      "options": [ { "label": "10:1", "value": "50mH" }, { "label": "5:1", "value": "200mH" }, { "label": "2:1", "value": "1.25H" } ] }
+  ],
+  "readouts": [
+    { "label": "Secondary", "nets": ["s1", "s2"] },
+    { "label": "Core temp", "component": "T1", "quantity": "temperature" }
+  ],
+  "display": { "voltage": ["p1", "p2"], "current": "F1" }
+}

@@ -1,0 +1,94 @@
+// Neon-sign transformer: high leakage makes it a current source of ~30 mA - the classic Jacob's ladder supply.
+{
+ "id": "nst_15kv",
+ "name": "Neon Sign Transformer 15 kV / 30 mA",
+ "description": [
+  "230 V -> 15 kV, current-limited to ~30 mA.",
+  "Feeds a Jacob's ladder: wire hv1/hv2 to two bare horns."
+ ],
+ "color": "#3A3A44",
+ "pins": [
+  {
+   "name": "hv1",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "hv2",
+   "at": [
+    6,
+    0
+   ]
+  }
+ ],
+ "body": {
+  "from": [
+   1,
+   0,
+   0
+  ],
+  "to": [
+   5,
+   1,
+   2
+  ]
+ },
+ "components": [
+  {
+   "id": "V1",
+   "type": "vsource",
+   "between": [
+    "vin",
+    "n0"
+   ],
+   "voltage": 230,
+   "waveform": "sine",
+   "frequency": 50,
+   "resistance": 0.5
+  },
+  {
+   "id": "T1",
+   "type": "transformer",
+   "primary": [
+    "vin",
+    "n0"
+   ],
+   "secondary": [
+    "s1",
+    "hv2"
+   ],
+   "inductance": "5H",
+   "ratio": 65,
+   "coupling": 0.998,
+   "primaryResistance": 1,
+   "secondaryResistance": "2k"
+  },
+  {
+   "id": "RL",
+   "type": "resistor",
+   "between": [
+    "s1",
+    "hv1"
+   ],
+   "resistance": "500k"
+  }
+ ],
+ "readouts": [
+  {
+   "label": "Output",
+   "nets": [
+    "hv1",
+    "hv2"
+   ]
+  }
+ ],
+ "display": {
+  "voltage": [
+   "hv1",
+   "hv2"
+  ],
+  "current": "RL"
+ }
+}

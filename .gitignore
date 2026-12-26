@@ -25,3 +25,5 @@ gradle-app.setting
 # IDEA config
 .idea
 
+# third-party compile jars, never published
+libs/

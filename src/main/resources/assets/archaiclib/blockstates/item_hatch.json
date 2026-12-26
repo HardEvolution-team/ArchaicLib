@@ -1,0 +1,8 @@
+{
+    "variants": {
+        "facing=north": { "model": "archaiclib:item_hatch" },
+        "facing=east":  { "model": "archaiclib:item_hatch", "y": 90 },
+        "facing=south": { "model": "archaiclib:item_hatch", "y": 180 },
+        "facing=west":  { "model": "archaiclib:item_hatch", "y": 270 }
+    }
+}

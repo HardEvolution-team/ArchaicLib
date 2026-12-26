@@ -1,0 +1,8 @@
+{
+    "variants": {
+        "facing=north": { "model": "archaiclib:energy_input_hatch" },
+        "facing=east":  { "model": "archaiclib:energy_input_hatch", "y": 90 },
+        "facing=south": { "model": "archaiclib:energy_input_hatch", "y": 180 },
+        "facing=west":  { "model": "archaiclib:energy_input_hatch", "y": 270 }
+    }
+}

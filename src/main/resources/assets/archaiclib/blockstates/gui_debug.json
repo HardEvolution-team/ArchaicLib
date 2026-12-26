@@ -1,0 +1,5 @@
+{
+    "variants": {
+        "normal": { "model": "archaiclib:gui_debug" }
+    }
+}

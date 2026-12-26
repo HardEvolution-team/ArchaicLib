@@ -17,7 +17,7 @@ public final class ModernContentClient {
 
     static synchronized void track(ModernContent c) {
         ALL.add(c);
-        if (!registered) { registered = true; MinecraftForge.EVENT_BUS.register(new ModernContentClient()); }
+        if (!registered) { registered = true; com.electrifiedded.archaiclib.modern.client.ModernObjLoader.install(); MinecraftForge.EVENT_BUS.register(new ModernContentClient()); }
     }
 
     @SubscribeEvent

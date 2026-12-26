@@ -20,3 +20,237 @@ archaiclib.originals.retry_fail=Не скачалось файлов: %s - ск�
 archaiclib.jei.materials=Материалы:
 
 effect.archaiclib.darkness=Тьма
+
+# --- HaEv UtilAPI ---
+# HaEv UtilAPI — фреймворк + примеры
+
+# Пример: блок отладки GUI API
+tile.archaiclib.gui_debug.name=Блок отладки GUI API
+
+# Пример: энергоустройства HellYeah
+tile.archaiclib.energy_generator.name=Генератор HellYeah
+tile.archaiclib.energy_consumer.name=Потребитель HellYeah
+tile.archaiclib.energy_cell.name=Энергоячейка HellYeah
+tile.archaiclib.energy_cable.name=Энергокабель HellYeah
+item.archaiclib.energy_battery.name=Батарея HellYeah
+
+# Пример: транспортные трубы
+tile.archaiclib.item_pipe.name=Предметная труба
+tile.archaiclib.fluid_pipe.name=Жидкостная труба
+
+# Пример: контроллер мультиблока Test Assembler
+tile.archaiclib.test_assembler.name=Контроллер Test Assembler
+
+# Хэтчи мультиблока
+tile.archaiclib.energy_input_hatch.name=Энерговход
+tile.archaiclib.energy_output_hatch.name=Энерговыход
+tile.archaiclib.item_hatch.name=Предметный хэтч
+tile.archaiclib.fluid_hatch.name=Жидкостный хэтч
+tile.archaiclib.maintenance_hatch.name=Хэтч обслуживания
+
+# Инструменты мультиблока
+item.archaiclib.multiblock_builder.name=Авто-строитель мультиблоков
+item.archaiclib.structure_wand.name=Жезл структур
+
+# JEI — страницы рецептов мультиблоков
+jei.archaiclib.mb_recipe.test_assembler=Test Assembler
+jei.archaiclib.mb_recipe.eu=%s Э/т
+jei.archaiclib.mb_recipe.duration=%s тиков (%sс)
+tile.archaiclib.pixel_wire.name=Пиксельный провод REE
+tile.archaiclib.ree_generator.name=Генератор тока REE
+tile.archaiclib.ree_diode_bridge.name=Диодный мост REE
+tile.archaiclib.ree_load.name=Резистивная нагрузка REE
+tile.archaiclib.ree_lamp.name=Лампа накаливания REE
+item.archaiclib.wire_router.name=Прокладчик проводов REE
+item.archaiclib.iron_voxel.name=Железный воксель REE
+item.archaiclib.coil_winder.name=Автоматический намотчик катушек REE
+item.archaiclib.wire_spool.name=REE Катушка провода
+message.archaiclib.spool_anchor=Точка закреплена. Shift + ПКМ по второй точке — проложить провод (%s м осталось).
+message.archaiclib.spool_cancel=Точка сброшена.
+message.archaiclib.spool_no_path=Свободного пути до этой точки нет.
+message.archaiclib.spool_short=На катушке не хватает провода: не хватает %s м.
+message.archaiclib.spool_blocked=Путь чем-то занят.
+message.archaiclib.spool_laid=Проложено %s м провода (осталось %s м).
+message.archaiclib.wound_on_core=Провод уложен по поверхности сердечника (изолирован — железо не сплавляется с медью).
+item.archaiclib.wire_reel.name=REE Моток провода (500 м)
+item.archaiclib.part_resistor.name=Резистор
+item.archaiclib.part_capacitor.name=Электролитический конденсатор
+item.archaiclib.part_inductor.name=Катушка индуктивности
+item.archaiclib.part_diode.name=Диод
+item.archaiclib.part_led.name=Светодиод
+item.archaiclib.part_switch.name=Тумблер
+item.archaiclib.part_transistor_npn.name=NPN-транзистор
+item.archaiclib.part_transistor_pnp.name=PNP-транзистор
+item.archaiclib.part_battery.name=Аккумуляторная ячейка
+item.archaiclib.part_fuse.name=Предохранитель
+item.archaiclib.schematic_part.name=Модуль-схема
+archaiclib.gui.empty=Пусто
+archaiclib.gui.bulk.count=Хранится: %s
+archaiclib.gui.bulk.stacks=%s стаков + %s
+archaiclib.gui.bulk.stacks_even=%s стаков
+archaiclib.gui.bulk.capacity=Вместимость: %s
+archaiclib.gui.bulk.hint=Зажмите Shift для управления
+archaiclib.gui.bulk.ctl.take=ЛКМ: взять стак, ПКМ: полстака
+archaiclib.gui.bulk.ctl.put=С предметами в руке: ЛКМ положить всё, ПКМ положить один
+archaiclib.gui.bulk.ctl.shift=Shift+ЛКМ: стак в инвентарь, Shift+ПКМ: заполнить инвентарь
+archaiclib.gui.bulk.ctl.drop=Q: выбросить один, Ctrl+Q: выбросить стак, 1-9: стак в хотбар
+archaiclib.gui.keybind.title=Клавиша: %s
+archaiclib.gui.keybind.hint=ЛКМ: назначить, ПКМ: сбросить (Esc - отмена)
+# Климат
+item.archaiclib.climate_thermometer.name=Термометр
+item.archaiclib.hot_water_bottle.name=Грелка
+item.archaiclib.cooling_drink.name=Охлаждающий напиток
+item.archaiclib.climate_debugger.name=Отладчик климата
+archaiclib.climate.thermometer=Воздух %s, влажность %s%%, ветер %s м/с
+archaiclib.climate.heat_item=%s Вт на %s с
+archaiclib.climate.sense.freezing=Лютый холод
+archaiclib.climate.sense.cold=Холодно
+archaiclib.climate.sense.cool=Прохладно
+archaiclib.climate.sense.comfortable=Комфортно
+archaiclib.climate.sense.warm=Тепло
+archaiclib.climate.sense.hot=Жарко
+archaiclib.climate.sense.sweltering=Невыносимая жара
+archaiclib.climate.wet=промок
+archaiclib.climate.soaked=промок насквозь
+archaiclib.climate.stage.lethal_cold=замерзаете насмерть
+archaiclib.climate.stage.severe_hypothermia=тяжёлое переохлаждение
+archaiclib.climate.stage.moderate_hypothermia=переохлаждение
+archaiclib.climate.stage.mild_hypothermia=лёгкое переохлаждение
+archaiclib.climate.stage.shivering=дрожь
+archaiclib.climate.stage.hot=перегрев
+archaiclib.climate.stage.heat_exhaustion=тепловое истощение
+archaiclib.climate.stage.heat_stroke=тепловой удар
+archaiclib.climate.stage.lethal_heat=умираете от жары
+death.attack.archaiclib.hypothermia=%1$s замёрз насмерть
+death.attack.archaiclib.hypothermia.player=%1$s замёрз насмерть, сражаясь с %2$s
+death.attack.archaiclib.heatstroke=%1$s умер от теплового удара
+death.attack.archaiclib.heatstroke.player=%1$s умер от теплового удара, сражаясь с %2$s
+archaiclib.config.climate=Климат
+key.archaiclib.shaders.toggle=Переключить шейдеры мира
+key.categories.archaiclib=HaEv UtilAPI
+message.archaiclib.shaders.on=Шейдеры мира включены
+message.archaiclib.shaders.off=Шейдеры мира выключены
+
+# Свободные пролёты и разряды
+item.archaiclib.span_spool.name=Катушка пролётов (%s, %s)
+archaiclib.material.copper=медь
+archaiclib.material.aluminium=алюминий
+archaiclib.material.nichrome=нихром
+archaiclib.material.steel=сталь
+archaiclib.material.tungsten=вольфрам
+archaiclib.material.tin=олово
+archaiclib.wire.bare=голый
+archaiclib.wire.insulated=в изоляции
+archaiclib.span_spool.tip=ПКМ: протянуть пролёт к точке прицела (узел, пролёт, провод, грань блока или воздух)
+archaiclib.span_spool.tip2=Shift+колесо: дистанция в воздухе · Shift+ПКМ: ветка / закончить · ЛКМ: убрать пролёт · Ctrl: сетка
+archaiclib.span_spool.rigid=Режим: жёсткий стержень (без провиса)
+archaiclib.span_spool.sagging=Режим: провисающий провод
+message.archaiclib.span_start=Начало линии.
+message.archaiclib.span_cleared=Линия закончена.
+message.archaiclib.span_laid=Пролёт: %s м, %s Ом
+message.archaiclib.span_failed=Здесь пролёт не протянуть.
+message.archaiclib.span_too_long=Слишком длинный пролёт.
+message.archaiclib.span_removed=Пролёт убран.
+message.archaiclib.span_rigid=Жёсткие стержни (без провиса)
+message.archaiclib.span_sagging=Провисающий провод
+message.archaiclib.span_distance=Дистанция в воздухе: %s м
+death.attack.archaiclib.shock=%1$s убило током
+death.attack.archaiclib.shock.player=%1$s убило током в бою с %2$s
+death.attack.archaiclib.arc=%1$s сгорел в электрической дуге
+death.attack.archaiclib.arc.player=%1$s сгорел в электрической дуге в бою с %2$s
+
+tile.archaiclib.ree_candle.name=Тестовая свеча (ионизатор)
+item.archaiclib.air_analyzer.name=Анализатор воздуха
+archaiclib.air_analyzer.tip=ПКМ: озон, ионы, температура и электрическая прочность воздуха в точке прицела
+archaiclib.air_analyzer.readout=O3 %s ppm | T %s °C | ионы %s /см3 | пробой %s от нормы (%s кВ/см)
+death.attack.archaiclib.ozone=%1$s надышался озоном
+
+# Config screen
+archaiclib.config=Настройки HaEv UtilAPI
+archaiclib.worldShaders=Шейдеры мира
+archaiclib.horror=Horror
+archaiclib.horror.enabled=Включить Horror
+archaiclib.horror.quality=Качество (0-2)
+archaiclib.horror.brightness=Яркость
+archaiclib.horror.contrast=Контраст
+archaiclib.horror.desaturation=Блёклость цветов
+archaiclib.horror.fog=Туман
+archaiclib.horror.damp=Сырость
+archaiclib.horror.reflections=Отражения
+archaiclib.horror.detail=Рельеф поверхностей
+archaiclib.horror.farDetail=Упрощать дальний рельеф в дымке
+archaiclib.horror.bloom=Свечение (bloom)
+archaiclib.horror.blood=Тёмная кровь
+archaiclib.horror.heldLight=Факел в руке светит
+archaiclib.horror.sharpness=Резкость
+archaiclib.horror.grain=Зернистость плёнки
+archaiclib.horror.vignette=Затемнение краёв
+archaiclib.horror.aberration=Цветная кайма линзы
+
+itemGroup.archaiclib=ArchaicLib
+
+# Hell Yeah Grass — настройки
+hyg.config.title=Hell Yeah Grass
+
+# Категории
+hyg.config.grass=Трава
+hyg.config.wind=Ветер
+hyg.config.performance=Производительность
+hyg.config.cattail=Рогоз
+hyg.config.trample=Притаптывание
+hyg.config.vine=Лианы
+
+# Трава
+hyg.config.grass.renderStyle=Стиль (0 реалистичный, 1 пиксельный)
+hyg.config.grass.bladesPerBlock=Травинок на блок
+hyg.config.grass.pixelTuftsPerBlock=Пиксельных пучков на блок
+hyg.config.grass.baseHeight=Базовая высота
+hyg.config.grass.heightVariation=Разброс высоты
+hyg.config.grass.noiseScale=Масштаб шума высоты
+hyg.config.grass.bladeWidth=Ширина травинки
+hyg.config.grass.renderDistance=Дальность отрисовки
+hyg.config.grass.lodBias=Смещение LOD
+hyg.config.grass.enableFrustumCulling=Отсечение по пирамиде видимости
+hyg.config.grass.grassBlocks=Блоки с травой
+hyg.config.grass.enableAO=Затенение у основания (AO)
+hyg.config.grass.bladeCurvature=Изгиб травинок
+hyg.config.grass.specularStrength=Сила бликов
+hyg.config.grass.translucency=Просвечивание
+hyg.config.grass.colorVariation=Вариативность цвета
+hyg.config.grass.brightness=Яркость
+hyg.config.grass.playerInteraction=Реакция на игрока
+hyg.config.grass.groundCover=Земля под травинками
+hyg.config.grass.lookVersion=Версия вида (служебное)
+hyg.config.performance.occlusionCulling=Не рисовать скрытую траву
+
+# Ветер
+hyg.config.wind.strength=Сила ветра
+hyg.config.wind.gustSpeed=Скорость порывов
+hyg.config.wind.weatherAffectsWind=Сильнее в грозу
+
+# Производительность
+hyg.config.performance.chunkBuildsPerFrame=Перестроек чанков за кадр
+hyg.config.performance.trampleEntityRange=Дальность топтания мобами
+
+# Рогоз
+hyg.config.cattail.enableCattails=Включить рогоз
+hyg.config.cattail.cattailsPerBlock=Рогоза на блок
+hyg.config.cattail.cattailDensity=Плотность рогоза
+hyg.config.cattail.baseHeight=Высота стебля
+hyg.config.cattail.headSize=Размер початка
+hyg.config.cattail.swayStrength=Сила качания
+
+# Притаптывание
+hyg.config.trample.enableTrampling=Включить притаптывание
+hyg.config.trample.recoveryTimeSeconds=Время восстановления (с)
+hyg.config.trample.trampleRadius=Радиус притаптывания
+
+# Лианы
+hyg.config.vine.enableVines=Включить лианы
+hyg.config.vine.vinesPerBlock=Лиан на блок
+hyg.config.vine.minLength=Минимальная длина
+hyg.config.vine.maxLength=Максимальная длина
+hyg.config.vine.thickness=Толщина
+hyg.config.vine.strandCount=Число прядей
+hyg.config.vine.fiberDetail=Детализация волокон
+hyg.config.vine.swayStrength=Сила качания

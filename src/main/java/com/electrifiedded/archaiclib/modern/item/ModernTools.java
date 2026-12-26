@@ -83,7 +83,28 @@ public final class ModernTools {
     }
 
     public static class Armor extends ItemArmor {
+        private net.minecraft.util.ResourceLocation geo;
+        private String texture;
+
         public Armor(ItemArmor.ArmorMaterial m, EntityEquipmentSlot slot) { super(m, 0, slot); }
+
+        /**
+         * own 3D model (1.17+ getHumanoidArmorModel): a geo file whose root bones Head / Body / RightArm / LeftArm /
+         * RightLeg / LeftLeg follow the parts of the wearer; texture = full path, null = the texture of the material
+         */
+        public Armor geo(net.minecraft.util.ResourceLocation model, String tex) { geo = model; texture = tex; return this; }
+
+        @Override
+        public String getArmorTexture(net.minecraft.item.ItemStack st, net.minecraft.entity.Entity e, EntityEquipmentSlot s, String type) {
+            return type == null ? texture : null;
+        }
+
+        @Override
+        @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+        public net.minecraft.client.model.ModelBiped getArmorModel(net.minecraft.entity.EntityLivingBase e, net.minecraft.item.ItemStack st,
+                                                                   EntityEquipmentSlot s, net.minecraft.client.model.ModelBiped def) {
+            return geo == null ? null : com.electrifiedded.archaiclib.modern.geo.client.GeoArmorModel.of(geo, def);
+        }
     }
 
     public static class Record extends ItemRecord {

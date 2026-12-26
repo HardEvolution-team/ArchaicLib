@@ -1,0 +1,21 @@
+// A capacitor that stores as much as a lithium cell and takes 100 kV.
+// Physically absurd — and it works, because the schematic file is authoritative.
+{
+  "id": "supercap_100kv",
+  "name": "Supercap 100 kV / 15 Wh",
+  "description": ["Stores 15 Wh at up to 100 kV.", "No ESR, no leakage, no failure limits."],
+  "color": "#2A3F7A",
+  "pins": [
+    { "name": "+", "at": [0, 0], "polarity": "+" },
+    { "name": "-", "at": [4, 0], "polarity": "-" }
+  ],
+  "body": { "from": [1, 0, 0], "to": [3, 0, 1] },
+  "components": [
+    // 15 Wh at 100 kV  ->  C = 2E/V^2 = 10.8 uF (the loader derives it)
+    { "id": "C1", "type": "capacitor", "between": ["+", "-"], "energy": "15Wh", "voltage": "100kV" }
+  ],
+  "readouts": [
+    { "label": "Charge",  "component": "C1", "quantity": "state" },
+    { "label": "Stored",  "component": "C1", "quantity": "energy" }
+  ]
+}

@@ -13,16 +13,35 @@ repositories {
     }
     mavenCentral()
     mavenLocal()
+    // IC2 is compile-only for the multiblock energy hatches
+    flatDir {
+        name = 'localMods'
+        dirs "${rootProject.projectDir}/libs"
+    }
 }
 
 dependencies {
     if (enable_lwjglx.toBoolean()) {
         compileOnly "com.cleanroommc:lwjglx:1.0.0"
     }
-    modDevImplementation 'mezz:jei:4.35.0:dev'
+    modImplementation 'curse.maven:hei-557549:6187146'
+    // HaEv module: IC2 energy hatches (optional at runtime; -Pic2 adds it to the dev run)
+    modCompileOnly ':industrialcraft-2:2.8.222-ex112'
+    if (project.hasProperty('ic2')) modRuntimeOnly ':industrialcraft-2:2.8.222-ex112'
+    // javax.vecmath for the multiblock 3D preview
+    modImplementation 'curse.maven:codechicken-lib-cre-1328922:6898525'
 
 
 
 
 
+}
+
+if (enable_junit_testing.toBoolean()) {
+    dependencies {
+        // tests need the Minecraft classpath Unimined wires into `main`
+        testImplementation sourceSets.main.output
+        testImplementation sourceSets.main.compileClasspath
+        testRuntimeOnly sourceSets.main.runtimeClasspath
+    }
 }

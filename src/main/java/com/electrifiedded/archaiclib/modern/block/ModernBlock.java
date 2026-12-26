@@ -86,12 +86,25 @@ public class ModernBlock extends Block {
     }
 
     public ModernBlock shape(Function<IBlockState, AxisAlignedBB> fn) { shape = fn; return this; }
+    /** several boxes: things collide with each, the outline is around all */
+    public ModernBlock boxes(Function<IBlockState, AxisAlignedBB[]> fn) { boxes = fn; shape = s -> ModernShapes.union(java.util.Arrays.asList(fn.apply(s))); return this; }
+    @Nullable private Function<IBlockState, AxisAlignedBB[]> boxes;
+    @Override
+    public void addCollisionBoxToList(IBlockState s, World w, BlockPos p, AxisAlignedBB in, java.util.List<AxisAlignedBB> l, @Nullable net.minecraft.entity.Entity e, boolean actual) {
+        if (boxes == null || s.getCollisionBoundingBox(w, p) == NULL_AABB) { super.addCollisionBoxToList(s, w, p, in, l, e, actual); return; }
+        for (AxisAlignedBB b : boxes.apply(actual ? s : s.getActualState(w, p))) addCollisionBoxToList(p, in, l, b);
+    }
     public ModernBlock shape(AxisAlignedBB box) { shape = s -> box; return this; }
     /** collision box differing from the outline; null box = no collision */
     public ModernBlock collision(Function<IBlockState, AxisAlignedBB> fn) { collision = fn; return this; }
     public ModernBlock placement(Placement p) { placement = p; return this; }
     /** Properties not saved in meta (computed in getActualState by the subclass). */
     public ModernBlock derived(IProperty<?>... p) { derived.addAll(Arrays.asList(p)); metaStates = null; return this; }
+
+    private boolean looksAround;
+    /** the model gets a {@link PlacedState} */
+    public ModernBlock looksAround() { looksAround = true; return this; }
+    @Override public IBlockState getExtendedState(IBlockState s, IBlockAccess w, BlockPos pos) { return looksAround ? new PlacedState(s, w, pos) : s; }
 
     public boolean hasProp(IProperty<?> p) { for (IProperty<?> q : props) if (q == p) return true; return false; }
 
@@ -120,6 +133,8 @@ public class ModernBlock extends Block {
             for (IBlockState s : l) for (Comparable<?> v : p.getAllowedValues()) n.add(with(s, p, v));
             l = n;
         }
+        // still in the constructor: computed props are not marked yet
+        if (getRegistryName() == null) return l.size() > 16 ? new ArrayList<>(l.subList(0, 16)) : l;
         if (l.size() > 16) {
             LogManager.getLogger("ArchaicLib/ModernBlock").warn("{}: {} states do not fit in meta, keeping 16", getRegistryName(), l.size());
             l = new ArrayList<>(l.subList(0, 16));
@@ -177,6 +192,14 @@ public class ModernBlock extends Block {
         return s;
     }
 
+    /** all six directions, the one the player looks along first */
+    public static EnumFacing[] lookOrder(EntityLivingBase p) {
+        net.minecraft.util.math.Vec3d v = p.getLookVec();
+        EnumFacing[] l = EnumFacing.VALUES.clone();
+        Arrays.sort(l, Comparator.comparingDouble(f -> -(v.x * f.getXOffset() + v.y * f.getYOffset() + v.z * f.getZOffset())));
+        return l;
+    }
+
     @Override
     public IBlockState withRotation(IBlockState s, Rotation r) {
         PropertyDirection f = facing();
@@ -211,6 +234,10 @@ public class ModernBlock extends Block {
     @Override public boolean isFullCube(IBlockState s) { return !spec().transparent; }
     @Override public boolean isPassable(IBlockAccess w, BlockPos pos) { return spec().noCollision; }
     @Override public boolean isReplaceable(IBlockAccess w, BlockPos pos) { return spec().replaceable; }
+
+    /** Forge asks only for full cubes here; a block may be solid on some sides */
+    @Override
+    public boolean isSideSolid(IBlockState s, IBlockAccess w, BlockPos p, EnumFacing f) { return super.isSideSolid(s, w, p, f) || spec().transparent && s.getBlockFaceShape(w, p, f) == BlockFaceShape.SOLID; }
 
     @Override
     public BlockFaceShape getBlockFaceShape(IBlockAccess w, IBlockState s, BlockPos p, EnumFacing f) {

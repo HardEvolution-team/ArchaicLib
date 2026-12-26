@@ -70,6 +70,11 @@ public final class ArchaicJei {
         public Class<? extends Container> container;
         public int gridSlotStart, playerSlotStart;
 
+        /** the block is asked for its item later: in preInit it has none yet */
+        public GridCategory from(net.minecraft.block.Block b) { block = b; return this; }
+        private net.minecraft.block.Block block;
+        public ItemStack catalyst() { return block != null ? new ItemStack(block) : catalyst; }
+
         public GridCategory(String uid, String modName, String titleKey, int width, int height, ItemStack catalyst,
                             Supplier<List<GridRecipe>> recipes) {
             this.uid = uid;
@@ -281,4 +286,28 @@ public final class ArchaicJei {
     static List<InfoCategory> infoCategories() {
         return INFO;
     }
+
+    /** Machine recipes of {@link com.electrifiedded.archaiclib.modern.recipe.ModernRecipes}: inputs, arrow, results with their chance. */
+    public static final class MachineCategory {
+        public final String uid, modName, titleKey;
+        /** asked for when JEI starts: a stack made before the items are registered is air */
+        public final Supplier<ItemStack> catalyst;
+        public final Supplier<List<com.electrifiedded.archaiclib.modern.recipe.ModernRecipes.Processing>> recipes;
+
+        public MachineCategory(String uid, String modName, String titleKey,
+                               Supplier<List<com.electrifiedded.archaiclib.modern.recipe.ModernRecipes.Processing>> recipes, Supplier<ItemStack> catalyst) {
+            this.uid = uid; this.modName = modName; this.titleKey = titleKey; this.recipes = recipes; this.catalyst = catalyst;
+        }
+
+        /** translation keys for the heat of a recipe: this + "heated" / "superheated" */
+        public String heatKey;
+        public MachineCategory heat(String prefix) { heatKey = prefix; return this; }
+        /** more blocks that lead to this page */
+        public final List<Supplier<ItemStack>> alsoFrom = new ArrayList<>();
+        public MachineCategory from(Supplier<ItemStack> s) { alsoFrom.add(s); return this; }
+    }
+
+    private static final List<MachineCategory> MACHINES = new ArrayList<>();
+    public static void registerMachineCategory(MachineCategory c) { MACHINES.add(c); }
+    public static List<MachineCategory> machineCategories() { return MACHINES; }
 }

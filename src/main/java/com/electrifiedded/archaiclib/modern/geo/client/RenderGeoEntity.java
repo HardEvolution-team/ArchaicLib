@@ -32,6 +32,7 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
     protected final Function<T, ResourceLocation> texture;
     protected boolean translucent;
     protected float scale = 1;
+    private Alpha<T> alpha;
     private final GeoAnimator.Pose pose = new GeoAnimator.Pose();
     private GeoModel frameModel;
     private java.util.function.Supplier<String> design;
@@ -56,6 +57,41 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
     public RenderGeoEntity<T> glow(ResourceLocation tex) { addLayer(new LayerGeoGlow<>(this, e -> tex)); return this; }
 
     public RenderGeoEntity<T> glow(Function<T, ResourceLocation> tex) { addLayer(new LayerGeoGlow<>(this, tex)); return this; }
+
+    /** glow whose strength (0..1) changes, e.g. eyes that open */
+    public RenderGeoEntity<T> glow(Function<T, ResourceLocation> tex, Alpha<T> strength) { addLayer(new LayerGeoGlow<>(this, tex, strength)); return this; }
+
+    /** opacity 0..1 of an entity */
+    public interface Alpha<T> { float get(T entity); }
+
+    /** opacity of the whole body (implies {@link #translucent}); at 0 the body is not drawn */
+    public RenderGeoEntity<T> alpha(Alpha<T> a) { translucent = true; alpha = a; return this; }
+
+    /** one more texture drawn over the same model (1.20 RenderLayer with entityCutout / entityTranslucent); null = nothing now */
+    public RenderGeoEntity<T> overlay(Function<T, ResourceLocation> tex) {
+        addLayer(new net.minecraft.client.renderer.entity.layers.LayerRenderer<T>() {
+            @Override
+            public void doRenderLayer(T e, float ls, float la, float pt, float age, float hy, float hp, float sc) {
+                ResourceLocation t = tex.apply(e);
+                if (t == null || e.isInvisible()) return;
+                bindTexture(design(t));
+                // the body has already written its depth: pull the overlay forward so equal surfaces do not flicker
+                GlStateManager.enableBlend();
+                GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+                GlStateManager.enablePolygonOffset();
+                GlStateManager.doPolygonOffset(-1f, -1f);
+                GlStateManager.color(1f, 1f, 1f, 1f);
+                renderGeo();
+                GlStateManager.doPolygonOffset(0f, 0f);
+                GlStateManager.disablePolygonOffset();
+                GlStateManager.disableBlend();
+            }
+
+            @Override
+            public boolean shouldCombineTextures() { return true; }
+        });
+        return this;
+    }
 
     public RenderGeoEntity<T> scale(float s) { scale = s; return this; }
 
@@ -118,7 +154,14 @@ public class RenderGeoEntity<T extends EntityLivingBase> extends RenderLivingBas
                 GlStateManager.enableBlend();
                 GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             }
-            renderGeo();
+            @SuppressWarnings("unchecked") float a = alpha == null ? 1f : Math.min(1f, alpha.get((T) entity));
+            if (a > 0) {
+                if (a < 1) GlStateManager.color(1f, 1f, 1f, a);
+                if (a < 0.11f) GlStateManager.alphaFunc(516, 0.004f);
+                renderGeo();
+                if (a < 0.11f) GlStateManager.alphaFunc(516, 0.1f);
+                if (a < 1) GlStateManager.color(1f, 1f, 1f, 1f);
+            }
             if (translucent) GlStateManager.disableBlend();
         }
     }

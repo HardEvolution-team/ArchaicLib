@@ -30,6 +30,17 @@ public final class GeoRenderer {
         GlStateManager.popMatrix();
     }
 
+    /** draws in the space of a vanilla ModelBase (Y down, 24 px = the floor), e.g. inside ModelBase.render; no culling */
+    public static void renderInModelSpace(GeoModel model, GeoAnimator.Pose pose) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 1.5f, 0);
+        GlStateManager.scale(-1, -1, 1);
+        GlStateManager.disableCull();
+        render(model, pose);
+        GlStateManager.enableCull();
+        GlStateManager.popMatrix();
+    }
+
     private static void bone(GeoModel m, Lists l, GeoAnimator.Pose pose, int bi) {
         GeoModel.Bone b = m.bones[bi];
         float[] v = pose == null ? null : pose.v;

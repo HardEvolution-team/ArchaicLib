@@ -6,6 +6,9 @@
   "target": "@env(DEFAULT)",
   "client": [
     "MinecraftMixin",
+    "HygEntityRendererMixin",
+    "HorrorRendererMixin",
+    "HorrorSkyMixin",
     "SoundWavMixin",
     "v189.ModelBlockMixin",
     "v189.ModelBlockDeserializerMixin",
@@ -18,9 +21,12 @@
   ],
   "mixins": [
     "v189.EntityFireballMixin",
-    "WorldBlastBatchMixin"
+    "WorldBlastBatchMixin",
+    "AdvancementManagerMixin"
   ],
-  "server": [],
+  "server": [
+    "RconThreadMixin"
+  ],
   "setSourceFile": true,
   "minVersion": "0.8.7"
 }

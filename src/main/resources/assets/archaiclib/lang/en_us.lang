@@ -20,3 +20,238 @@ archaiclib.originals.retry_fail=%s file(s) still failed - please download them m
 archaiclib.jei.materials=Materials:
 
 effect.archaiclib.darkness=Darkness
+
+# --- HaEv UtilAPI ---
+# HaEv UtilAPI — framework + example content
+
+# Example: GUI API debug block
+tile.archaiclib.gui_debug.name=GUI API Debug Block
+
+# Example: HellYeah energy devices
+tile.archaiclib.energy_generator.name=HellYeah Energy Generator
+tile.archaiclib.energy_consumer.name=HellYeah Energy Consumer
+tile.archaiclib.energy_cell.name=HellYeah Energy Cell
+tile.archaiclib.energy_cable.name=HellYeah Energy Cable
+item.archaiclib.energy_battery.name=HellYeah Battery
+
+# Example: transport pipes
+tile.archaiclib.item_pipe.name=Item Pipe
+tile.archaiclib.fluid_pipe.name=Fluid Pipe
+
+# Example: Test Assembler multiblock controller
+tile.archaiclib.test_assembler.name=Test Assembler Controller
+
+# Multiblock hatches
+tile.archaiclib.energy_input_hatch.name=Energy Input Hatch
+tile.archaiclib.energy_output_hatch.name=Energy Output Hatch
+tile.archaiclib.item_hatch.name=Item Hatch
+tile.archaiclib.fluid_hatch.name=Fluid Hatch
+tile.archaiclib.maintenance_hatch.name=Maintenance Hatch
+
+# Multiblock tools
+item.archaiclib.multiblock_builder.name=Multiblock Auto-Builder
+item.archaiclib.structure_wand.name=Structure Wand
+
+# JEI — multiblock recipe pages
+jei.archaiclib.mb_recipe.test_assembler=Test Assembler
+jei.archaiclib.mb_recipe.eu=%s EU/t
+jei.archaiclib.mb_recipe.duration=%s ticks (%ss)
+tile.archaiclib.pixel_wire.name=REE Pixel Wire
+tile.archaiclib.ree_generator.name=REE Current Generator
+tile.archaiclib.ree_diode_bridge.name=REE Diode Bridge Rectifier
+tile.archaiclib.ree_load.name=REE Resistive Load
+tile.archaiclib.ree_lamp.name=REE Incandescent Lamp
+tile.archaiclib.ree_magnetometer.name=REE Magnetometer
+item.archaiclib.wire_router.name=REE Wire Router
+item.archaiclib.iron_voxel.name=REE Iron Voxel
+item.archaiclib.coil_winder.name=REE Automatic Coil Winder
+item.archaiclib.wire_spool.name=REE Wire Spool
+message.archaiclib.spool_anchor=Anchor set. Shift + right-click another point to lay the strand (%s m left).
+message.archaiclib.spool_cancel=Anchor cancelled.
+message.archaiclib.spool_no_path=No clear path to that point.
+message.archaiclib.spool_short=Not enough wire on the spool: %s m short.
+message.archaiclib.spool_blocked=Something already occupies the path.
+message.archaiclib.spool_laid=Laid %s m of wire (%s m left).
+message.archaiclib.wound_on_core=Strand laid against the core surface (insulated — iron never fuses with copper).
+item.archaiclib.wire_reel.name=REE Wire Reel (500 m)
+item.archaiclib.part_resistor.name=Resistor
+item.archaiclib.part_capacitor.name=Electrolytic Capacitor
+item.archaiclib.part_inductor.name=Inductor
+item.archaiclib.part_diode.name=Diode
+item.archaiclib.part_led.name=LED
+item.archaiclib.part_switch.name=Toggle Switch
+item.archaiclib.part_transistor_npn.name=NPN Transistor
+item.archaiclib.part_transistor_pnp.name=PNP Transistor
+item.archaiclib.part_battery.name=Battery Cell
+item.archaiclib.part_fuse.name=Fuse
+item.archaiclib.schematic_part.name=Schematic Module
+archaiclib.gui.empty=Empty
+archaiclib.gui.bulk.count=Stored: %s
+archaiclib.gui.bulk.stacks=%s stacks + %s
+archaiclib.gui.bulk.stacks_even=%s stacks
+archaiclib.gui.bulk.capacity=Capacity: %s
+archaiclib.gui.bulk.hint=Hold Shift for controls
+archaiclib.gui.bulk.ctl.take=LMB: take a stack, RMB: half a stack
+archaiclib.gui.bulk.ctl.put=Holding items: LMB put all, RMB put one
+archaiclib.gui.bulk.ctl.shift=Shift+LMB: stack to inventory, Shift+RMB: fill inventory
+archaiclib.gui.bulk.ctl.drop=Q: drop one, Ctrl+Q: drop a stack, 1-9: stack to hotbar
+archaiclib.gui.keybind.title=Key: %s
+archaiclib.gui.keybind.hint=LMB: bind, RMB: clear (Esc cancels)
+# Climate
+item.archaiclib.climate_thermometer.name=Thermometer
+item.archaiclib.hot_water_bottle.name=Hot Water Bottle
+item.archaiclib.cooling_drink.name=Cooling Drink
+item.archaiclib.climate_debugger.name=Climate Debugger
+archaiclib.climate.thermometer=Air %s, humidity %s%%, wind %s m/s
+archaiclib.climate.heat_item=%s W for %s s
+archaiclib.climate.sense.freezing=Freezing
+archaiclib.climate.sense.cold=Cold
+archaiclib.climate.sense.cool=Chilly
+archaiclib.climate.sense.comfortable=Comfortable
+archaiclib.climate.sense.warm=Warm
+archaiclib.climate.sense.hot=Hot
+archaiclib.climate.sense.sweltering=Sweltering
+archaiclib.climate.wet=wet
+archaiclib.climate.soaked=soaked
+archaiclib.climate.stage.lethal_cold=dying of cold
+archaiclib.climate.stage.severe_hypothermia=severe hypothermia
+archaiclib.climate.stage.moderate_hypothermia=hypothermia
+archaiclib.climate.stage.mild_hypothermia=mild hypothermia
+archaiclib.climate.stage.shivering=shivering
+archaiclib.climate.stage.hot=overheating
+archaiclib.climate.stage.heat_exhaustion=heat exhaustion
+archaiclib.climate.stage.heat_stroke=heat stroke
+archaiclib.climate.stage.lethal_heat=dying of heat
+death.attack.archaiclib.hypothermia=%1$s froze to death
+death.attack.archaiclib.hypothermia.player=%1$s froze to death whilst fighting %2$s
+death.attack.archaiclib.heatstroke=%1$s died of heat stroke
+death.attack.archaiclib.heatstroke.player=%1$s died of heat stroke whilst fighting %2$s
+archaiclib.config.climate=Climate
+key.archaiclib.shaders.toggle=Toggle world shaders
+key.categories.archaiclib=HaEv UtilAPI
+message.archaiclib.shaders.on=World shaders enabled
+message.archaiclib.shaders.off=World shaders disabled
+
+# Free-angle spans and discharges
+item.archaiclib.span_spool.name=Span Spool (%s, %s)
+archaiclib.material.copper=copper
+archaiclib.material.aluminium=aluminium
+archaiclib.material.nichrome=nichrome
+archaiclib.material.steel=steel
+archaiclib.material.tungsten=tungsten
+archaiclib.material.tin=tin
+archaiclib.wire.bare=bare
+archaiclib.wire.insulated=insulated
+archaiclib.span_spool.tip=Right-click: string a span to the aimed point (node, span, wire, block face or mid-air)
+archaiclib.span_spool.tip2=Sneak+wheel: air distance · Sneak+RMB: branch / finish · LMB: remove span · Ctrl: grid snap
+archaiclib.span_spool.rigid=Mode: rigid rod (no sag)
+archaiclib.span_spool.sagging=Mode: sagging line
+message.archaiclib.span_start=Run started.
+message.archaiclib.span_cleared=Run finished.
+message.archaiclib.span_laid=Span: %s m, %s Ω
+message.archaiclib.span_failed=Can't string a span there.
+message.archaiclib.span_too_long=Too long for one span.
+message.archaiclib.span_removed=Span removed.
+message.archaiclib.span_rigid=Rigid rods (no sag)
+message.archaiclib.span_sagging=Sagging line
+message.archaiclib.span_distance=Air distance: %s m
+death.attack.archaiclib.shock=%1$s was electrocuted
+death.attack.archaiclib.shock.player=%1$s was electrocuted while fighting %2$s
+death.attack.archaiclib.arc=%1$s was burned by an electric arc
+death.attack.archaiclib.arc.player=%1$s was burned by an electric arc while fighting %2$s
+
+tile.archaiclib.ree_candle.name=Test Candle (ioniser)
+item.archaiclib.air_analyzer.name=Air Analyser
+archaiclib.air_analyzer.tip=Right-click: ozone, ions, temperature and breakdown strength of the air you point at
+archaiclib.air_analyzer.readout=O3 %s ppm | T %s C | ions %s /cm3 | breakdown %s of normal (%s kV/cm)
+death.attack.archaiclib.ozone=%1$s breathed too much ozone
+
+# Config screen
+archaiclib.config=HaEv UtilAPI settings
+archaiclib.worldShaders=World Shaders
+archaiclib.horror=Horror
+archaiclib.horror.enabled=Enable Horror
+archaiclib.horror.quality=Quality (0-2)
+archaiclib.horror.brightness=Brightness
+archaiclib.horror.contrast=Contrast
+archaiclib.horror.desaturation=Faded colours
+archaiclib.horror.fog=Fog
+archaiclib.horror.damp=Dampness
+archaiclib.horror.reflections=Reflections
+archaiclib.horror.detail=Surface detail
+archaiclib.horror.farDetail=Simplify far terrain in the haze
+archaiclib.horror.bloom=Bloom
+archaiclib.horror.blood=Dark blood red
+archaiclib.horror.heldLight=Held torches give light
+archaiclib.horror.sharpness=Sharpness
+archaiclib.horror.grain=Film grain
+archaiclib.horror.vignette=Vignette
+archaiclib.horror.aberration=Lens colour fringing
+
+itemGroup.archaiclib=ArchaicLib
+
+# Hell Yeah Grass configuration
+hyg.config.title=Hell Yeah Grass
+
+# Categories
+hyg.config.grass=Grass
+hyg.config.wind=Wind
+hyg.config.performance=Performance
+hyg.config.cattail=Cattails
+hyg.config.trample=Trampling
+hyg.config.vine=Vines
+
+# Grass settings
+hyg.config.grass.renderStyle=Render Style (0 realistic, 1 pixel)
+hyg.config.grass.bladesPerBlock=Blades Per Block
+hyg.config.grass.pixelTuftsPerBlock=Pixel Tufts Per Block
+hyg.config.grass.baseHeight=Base Height
+hyg.config.grass.heightVariation=Height Variation
+hyg.config.grass.noiseScale=Height Noise Scale
+hyg.config.grass.bladeWidth=Blade Width
+hyg.config.grass.renderDistance=Render Distance
+hyg.config.grass.lodBias=LOD Bias
+hyg.config.grass.enableFrustumCulling=Frustum Culling
+hyg.config.grass.grassBlocks=Grass Blocks
+hyg.config.grass.enableAO=Ambient Occlusion
+hyg.config.grass.bladeCurvature=Blade Curvature
+hyg.config.grass.specularStrength=Specular Strength
+hyg.config.grass.translucency=Translucency
+hyg.config.grass.colorVariation=Colour Variation
+hyg.config.grass.brightness=Brightness
+hyg.config.grass.playerInteraction=Player Interaction
+hyg.config.grass.groundCover=Soil under the blades
+hyg.config.grass.lookVersion=Look version (internal)
+hyg.config.performance.occlusionCulling=Skip hidden grass (occlusion)
+
+# Wind settings
+hyg.config.wind.strength=Wind Strength
+hyg.config.wind.gustSpeed=Gust Speed
+hyg.config.wind.weatherAffectsWind=Stronger Wind In Storms
+
+# Performance settings
+hyg.config.performance.chunkBuildsPerFrame=Chunk Builds Per Frame
+hyg.config.performance.trampleEntityRange=Trample Entity Range
+
+# Cattail settings
+hyg.config.cattail.enableCattails=Enable Cattails
+hyg.config.cattail.cattailsPerBlock=Cattails Per Block
+hyg.config.cattail.cattailDensity=Cattail Density
+hyg.config.cattail.baseHeight=Stem Height
+hyg.config.cattail.headSize=Head Size
+hyg.config.cattail.swayStrength=Sway Strength
+
+# Trample settings
+hyg.config.trample.enableTrampling=Enable Trampling
+hyg.config.trample.recoveryTimeSeconds=Recovery Time (s)
+hyg.config.trample.trampleRadius=Trample Radius
+
+# Vine settings
+hyg.config.vine.enableVines=Enable Vines
+hyg.config.vine.vinesPerBlock=Vines Per Block
+hyg.config.vine.minLength=Minimum Length
+hyg.config.vine.maxLength=Maximum Length
+hyg.config.vine.thickness=Thickness
+hyg.config.vine.strandCount=Strand Count
+hyg.config.vine.fiberDetail=Fiber Detail
+hyg.config.vine.swayStrength=Sway Strength

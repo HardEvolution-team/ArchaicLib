@@ -57,6 +57,7 @@ public final class BabaikaClient {
         ResourceLocation eyes = new ResourceLocation(m, "textures/entity/" + n + "_eyes_texture.png");
         GeoAnimator<EntityBabaika> a = animator(s);
         RenderingRegistry.registerEntityRenderingHandler(cls, rm ->
-                new RenderGeoEntity<EntityBabaika>(rm, geo, anim, a, e -> tex, s.SHADOW).scale(s.RENDER_SCALE).glow(eyes));
+                new RenderGeoEntity<EntityBabaika>(rm, geo, anim, a, e -> tex, s.SHADOW)
+                        .designs(() -> s.cfg.new_design ? "_new" : "").scale(s.RENDER_SCALE).glow(eyes));
     }
 }

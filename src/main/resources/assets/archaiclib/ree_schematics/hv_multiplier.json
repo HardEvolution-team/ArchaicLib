@@ -1,0 +1,369 @@
+// Cockcroft-Walton high-voltage generator: a step-up transformer and an 8-stage diode/capacitor
+// ladder. Like a big stun gun: it can only spark - its stack dumps through the gap and recharges.
+{
+ "id": "hv_multiplier",
+ "name": "HV Multiplier 0.8 MV",
+ "description": [
+  "230 V -> 35 kV transformer + 8-stage Cockcroft-Walton multiplier.",
+  "~0.8 MV DC no-load: sparks over ~0.5 m. Ground the 'gnd' pin."
+ ],
+ "color": "#5A2A2A",
+ "pins": [
+  {
+   "name": "out",
+   "at": [
+    0,
+    0
+   ],
+   "polarity": "+"
+  },
+  {
+   "name": "gnd",
+   "at": [
+    6,
+    0
+   ],
+   "polarity": "-"
+  }
+ ],
+ "body": {
+  "from": [
+   1,
+   0,
+   0
+  ],
+  "to": [
+   5,
+   1,
+   2
+  ]
+ },
+ "components": [
+  {
+   "id": "V1",
+   "type": "vsource",
+   "between": [
+    "vin",
+    "gnd"
+   ],
+   "voltage": 230,
+   "waveform": "sine",
+   "frequency": 300,
+   "resistance": 0.5
+  },
+  {
+   "id": "T1",
+   "type": "transformer",
+   "primary": [
+    "vin",
+    "gnd"
+   ],
+   "secondary": [
+    "ac",
+    "gnd"
+   ],
+   "inductance": "2H",
+   "ratio": 150,
+   "coupling": 0.995,
+   "primaryResistance": 0.5,
+   "secondaryResistance": "20k"
+  },
+  {
+   "id": "CA1",
+   "type": "capacitor",
+   "between": [
+    "ac",
+    "a1"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB1",
+   "type": "capacitor",
+   "between": [
+    "b1",
+    "gnd"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA1",
+   "type": "diode",
+   "between": [
+    "gnd",
+    "a1"
+   ]
+  },
+  {
+   "id": "DB1",
+   "type": "diode",
+   "between": [
+    "a1",
+    "b1"
+   ]
+  },
+  {
+   "id": "CA2",
+   "type": "capacitor",
+   "between": [
+    "a1",
+    "a2"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB2",
+   "type": "capacitor",
+   "between": [
+    "b2",
+    "b1"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA2",
+   "type": "diode",
+   "between": [
+    "b1",
+    "a2"
+   ]
+  },
+  {
+   "id": "DB2",
+   "type": "diode",
+   "between": [
+    "a2",
+    "b2"
+   ]
+  },
+  {
+   "id": "CA3",
+   "type": "capacitor",
+   "between": [
+    "a2",
+    "a3"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB3",
+   "type": "capacitor",
+   "between": [
+    "b3",
+    "b2"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA3",
+   "type": "diode",
+   "between": [
+    "b2",
+    "a3"
+   ]
+  },
+  {
+   "id": "DB3",
+   "type": "diode",
+   "between": [
+    "a3",
+    "b3"
+   ]
+  },
+  {
+   "id": "CA4",
+   "type": "capacitor",
+   "between": [
+    "a3",
+    "a4"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB4",
+   "type": "capacitor",
+   "between": [
+    "b4",
+    "b3"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA4",
+   "type": "diode",
+   "between": [
+    "b3",
+    "a4"
+   ]
+  },
+  {
+   "id": "DB4",
+   "type": "diode",
+   "between": [
+    "a4",
+    "b4"
+   ]
+  },
+  {
+   "id": "CA5",
+   "type": "capacitor",
+   "between": [
+    "a4",
+    "a5"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB5",
+   "type": "capacitor",
+   "between": [
+    "b5",
+    "b4"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA5",
+   "type": "diode",
+   "between": [
+    "b4",
+    "a5"
+   ]
+  },
+  {
+   "id": "DB5",
+   "type": "diode",
+   "between": [
+    "a5",
+    "b5"
+   ]
+  },
+  {
+   "id": "CA6",
+   "type": "capacitor",
+   "between": [
+    "a5",
+    "a6"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB6",
+   "type": "capacitor",
+   "between": [
+    "b6",
+    "b5"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA6",
+   "type": "diode",
+   "between": [
+    "b5",
+    "a6"
+   ]
+  },
+  {
+   "id": "DB6",
+   "type": "diode",
+   "between": [
+    "a6",
+    "b6"
+   ]
+  },
+  {
+   "id": "CA7",
+   "type": "capacitor",
+   "between": [
+    "a6",
+    "a7"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB7",
+   "type": "capacitor",
+   "between": [
+    "b7",
+    "b6"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA7",
+   "type": "diode",
+   "between": [
+    "b6",
+    "a7"
+   ]
+  },
+  {
+   "id": "DB7",
+   "type": "diode",
+   "between": [
+    "a7",
+    "b7"
+   ]
+  },
+  {
+   "id": "CA8",
+   "type": "capacitor",
+   "between": [
+    "a7",
+    "a8"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "CB8",
+   "type": "capacitor",
+   "between": [
+    "b8",
+    "b7"
+   ],
+   "capacitance": "470pF"
+  },
+  {
+   "id": "DA8",
+   "type": "diode",
+   "between": [
+    "b7",
+    "a8"
+   ]
+  },
+  {
+   "id": "DB8",
+   "type": "diode",
+   "between": [
+    "a8",
+    "b8"
+   ]
+  },
+  {
+   "id": "ROUT",
+   "type": "resistor",
+   "between": [
+    "b8",
+    "out"
+   ],
+   "resistance": "30M"
+  }
+ ],
+ "readouts": [
+  {
+   "label": "Output",
+   "nets": [
+    "out",
+    "gnd"
+   ]
+  }
+ ],
+ "display": {
+  "voltage": [
+   "out",
+   "gnd"
+  ],
+  "current": "ROUT"
+ }
+}

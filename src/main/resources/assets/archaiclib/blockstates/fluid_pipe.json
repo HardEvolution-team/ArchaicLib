@@ -1,0 +1,11 @@
+{
+    "multipart": [
+        { "apply": { "model": "archaiclib:fluid_pipe/core" } },
+        { "when": { "down":  "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm", "x": 90 } },
+        { "when": { "up":    "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm", "x": 270 } },
+        { "when": { "north": "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm" } },
+        { "when": { "south": "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm", "y": 180 } },
+        { "when": { "west":  "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm", "y": 270 } },
+        { "when": { "east":  "true" }, "apply": { "model": "archaiclib:fluid_pipe/arm", "y": 90 } }
+    ]
+}

@@ -19,7 +19,7 @@ public final class ExterminatusCompat {
     public static final int STAGE_ENTITIES_GLOWING = 24;
 
     private static boolean init;
-    private static MethodHandle begin, end, active;
+    private static MethodHandle begin, end, active, farTexture, farNear, farFar;
 
     private ExterminatusCompat() {}
 
@@ -37,6 +37,15 @@ public final class ExterminatusCompat {
             com.electrifiedded.archaiclib.ExampleMod.LOGGER.warn("ExterminatusCompat: ShaderPipeline API not found ({})", t.toString());
             begin = end = active = null;
         }
+        try {
+            Class<?> c = Class.forName("com.exterminatus.api.FarDepth");
+            MethodHandles.Lookup l = MethodHandles.publicLookup();
+            farNear = l.findStatic(c, "near", MethodType.methodType(float.class));
+            farFar = l.findStatic(c, "far", MethodType.methodType(float.class));
+            farTexture = l.findStatic(c, "texture", MethodType.methodType(int.class));
+        } catch (Throwable t) { // an Exterminatus without far terrain
+            farTexture = null;
+        }
     }
 
     public static boolean present() { init(); return begin != null; }
@@ -46,6 +55,19 @@ public final class ExterminatusCompat {
         init();
         if (active == null) return false;
         try { return (boolean) active.invokeExact(); } catch (Throwable t) { return false; }
+    }
+
+    /** Depth texture of the far terrain drawn this frame (Hydra Dominatus LODs), 0 if there is none. */
+    public static int farDepthTexture() {
+        init();
+        if (farTexture == null) return 0;
+        try { return (int) farTexture.invokeExact(); } catch (Throwable t) { return 0; }
+    }
+
+    /** Near and far plane of {@link #farDepthTexture()}. */
+    public static float[] farPlanes() {
+        try { return new float[]{(float) farNear.invokeExact(), (float) farFar.invokeExact()}; }
+        catch (Throwable t) { return new float[]{16, 1000}; }
     }
 
     public static void beginStage(int stage) {

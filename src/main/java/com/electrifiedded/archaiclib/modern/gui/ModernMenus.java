@@ -97,7 +97,31 @@ public final class ModernMenus {
     private static final Map<String, Spec> BY_ID = new HashMap<>();
     private static boolean init;
 
+    /** menu gui ids start here; ids below belong to the HaEv GUIs ({@code haev.blocks.CommonGuiHandler}) */
+    private static final int BASE = 0x100000;
+
     private ModernMenus() {}
+
+    // ---- containers of their own ----
+
+    /** what {@link IGuiHandler} asks for; {@code x} is free for the caller */
+    public interface Factory { Object make(EntityPlayer p, int x, int y, int z); }
+    private static final int OWN = 0x200000;
+    private static final List<Factory[]> FACTORIES = new ArrayList<>();
+    private static final Map<String, Integer> OWN_IDS = new HashMap<>();
+    /** Both sides, same order. The screen must not name client classes outside of a nested class. */
+    public static synchronized void container(String id, Factory container, Factory screen) {
+        if (OWN_IDS.containsKey(id)) return;
+        OWN_IDS.put(id, OWN + FACTORIES.size());
+        FACTORIES.add(new Factory[]{container, screen});
+        init();
+    }
+    /** server */
+    public static void openContainer(EntityPlayer p, String id, int x, int y, int z) {
+        Integer n = OWN_IDS.get(id);
+        if (n != null && !p.world.isRemote) p.openGui(ExampleMod.INSTANCE, n, p.world, x, y, z);
+    }
+    private static Object own(int id, int side, EntityPlayer p, int x, int y, int z) { return id - OWN < FACTORIES.size() ? FACTORIES.get(id - OWN)[side].make(p, x, y, z) : null; }
 
     public static synchronized void init() {
         if (init) return;
@@ -109,7 +133,7 @@ public final class ModernMenus {
     /** both sides, same order */
     public static synchronized Spec register(Spec s) {
         if (BY_ID.containsKey(s.id)) return BY_ID.get(s.id);
-        s.guiId = BY_GUI.size();
+        s.guiId = BASE + BY_GUI.size();
         BY_GUI.add(s);
         BY_ID.put(s.id, s);
         return s;
@@ -132,15 +156,23 @@ public final class ModernMenus {
     }
 
     static final class Handler implements IGuiHandler {
+        private final IGuiHandler haev = new com.electrifiedded.archaiclib.haev.blocks.CommonGuiHandler();
+
         @Override
         public Object getServerGuiElement(int id, EntityPlayer p, World w, int x, int y, int z) {
-            if (id < 0 || id >= BY_GUI.size()) return null;
+            if (id >= OWN) return own(id, 0, p, x, y, z);
+            if (id < BASE) return haev.getServerGuiElement(id, p, w, x, y, z);
+            id -= BASE;
+            if (id >= BY_GUI.size()) return null;
             return new ModernMenu(BY_GUI.get(id), p, x, y, z);
         }
 
         @Override
         public Object getClientGuiElement(int id, EntityPlayer p, World w, int x, int y, int z) {
-            if (id < 0 || id >= BY_GUI.size()) return null;
+            if (id >= OWN) return own(id, 1, p, x, y, z);
+            if (id < BASE) return haev.getClientGuiElement(id, p, w, x, y, z);
+            id -= BASE;
+            if (id >= BY_GUI.size()) return null;
             return ClientBridge.screen(new ModernMenu(BY_GUI.get(id), p, x, y, z));
         }
     }

@@ -20,6 +20,8 @@ public class ArchaicJeiPlugin implements IModPlugin {
         for (ArchaicJei.GridCategory c : ArchaicJei.categories()) {
             registry.addRecipeCategories(new GridRecipeCategory(c, registry.getJeiHelpers().getGuiHelper()));
         }
+        for (ArchaicJei.MachineCategory c : ArchaicJei.machineCategories())
+            registry.addRecipeCategories(new MachineRecipeCategory(c, registry.getJeiHelpers().getGuiHelper()));
         INFO_WRAPPERS.clear();
         for (ArchaicJei.InfoCategory c : ArchaicJei.infoCategories()) {
             List<InfoRecipeCategory.Wrapper> list = new ArrayList<>();
@@ -40,6 +42,11 @@ public class ArchaicJeiPlugin implements IModPlugin {
 
     @Override
     public void register(IModRegistry registry) {
+        for (ArchaicJei.MachineCategory c : ArchaicJei.machineCategories()) {
+            registry.addRecipes(MachineRecipeCategory.wrap(c, registry.getJeiHelpers().getStackHelper()), c.uid);
+            registry.addRecipeCatalyst(c.catalyst.get(), c.uid);
+            for (java.util.function.Supplier<net.minecraft.item.ItemStack> s : c.alsoFrom) registry.addRecipeCatalyst(s.get(), c.uid);
+        }
         for (ArchaicJei.InfoCategory c : ArchaicJei.infoCategories()) {
             List<InfoRecipeCategory.Wrapper> list = INFO_WRAPPERS.get(c.uid);
             if (list == null) continue;
@@ -55,7 +62,7 @@ public class ArchaicJeiPlugin implements IModPlugin {
             List<GridRecipeCategory.Wrapper> list = new ArrayList<>();
             for (ArchaicJei.GridRecipe r : c.recipes.get()) list.add(new GridRecipeCategory.Wrapper(r));
             registry.addRecipes(list, c.uid);
-            if (!c.catalyst.isEmpty()) registry.addRecipeCatalyst(c.catalyst, c.uid);
+            if (!c.catalyst().isEmpty()) registry.addRecipeCatalyst(c.catalyst(), c.uid);
             if (c.container != null) {
                 registry.getRecipeTransferRegistry().addRecipeTransferHandler(c.container, c.uid,
                         c.gridSlotStart, c.width * c.height, c.playerSlotStart, 36);

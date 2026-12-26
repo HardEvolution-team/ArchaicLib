@@ -1,5 +1,273 @@
 # Changelog
 
+## 3.47.67.10
+### Added
+- `modern.map.MapMarks`: marks with a picture and a name on filled maps, like banners of newer versions.
+- `CartLinks.share`: two carts that carry the same blocks.
+- `Schematic`: files of newer Minecraft versions are translated (`NEWER` for data of tiles); `MIRRORS` for data that point somewhere.
+- `MoveRules.Turned`: a tile that keeps directions or places and turns them itself. `Placing.way`. `RailTarget.mirror`.
+
+## 3.46.67.10
+### Added
+- `modern.rail`: rails with bends, their graph, signals, points on rails, things that ride them.
+- `modern.build`: schematics, what they cost, printing them block by block, brushes, mirrors.
+- `modern.display`: sources, targets and split-flap text. `modern.advance.Awards`: advancements from code. `modern.cart`: carts linked to each other.
+- `modern.logistics`: stock of many inventories, addresses. `modern.gui`: panels and menus with ghost slots.
+- `StateMappers`: state mappers given in preInit no longer overwrite each other. `SoundScapes`, `PotionMixing`, `PortalProbe`, `HandSenders`.
+- `ModernAssetFixer`: pictures of the stonecutter, smooth stone and concrete powder.
+### Changed
+- `ItemCost`: a block without an item of its own costs what it drops.
+### Fixed
+- `ModernObjLoader` drew helper shapes that stand before the first material.
+- Motion of a contraption is known to all its parts, not only to active ones.
+- A sound registered twice returns the first one.
+
+## 3.45.67.10
+### Added
+- `modern.contraption`: pieces of the world that move: assembling, entity, collision with turned boxes, rendering, storage, parts that work while they move.
+- `BlockDressed` and `DressedModel`: a small block that takes the looks of a full one.
+- `PartialModel.turn`: the same model moved by a matrix. `ItemModelParts`: several added parts, another model outside of slots (`inHand`).
+- `ModernAssetFixer`: vanilla rails, piston and copper pictures; armor trims are taken out of item models.
+### Changed
+- `ModernBlock.isSideSolid` follows the face shape of blocks that are no full cube.
+### Fixed
+- Super glue and collisions no longer call client-only vanilla methods on a server.
+
+## 3.44.67.10
+### Added
+- `modern.recipe.Assembly` and `AssemblyItem`: recipes of several machine steps (`ModernRecipes.sequences`); machines find the steps with `find` like their own recipes.
+- `ModernRecipes.tag`: items for a modern tag without an ore dictionary name; `Processing.roll(ItemStack, Random)` for results that depend on the item.
+- `modern.machine.FakeHand`: a machine that uses and hits as a player would, keeps the drops and shows no screens.
+- `ArchaicJei.GridCategory.from(Block)`: icon of a block that has no item yet in preInit.
+- `Carried.stay`: an item on a line waits for something that takes it.
+
+## 3.43.67.10
+### Added
+- `modern.recipe.ItemGrid`: items in a grid of any size that machines hand on to each other.
+- `ModernRecipes.grid`: shaped recipes of any size that belong to a machine.
+- `TileKinetic.ownCapacity`: generators whose strength changes.
+
+## 3.42.67.10
+### Added
+- `modern.block`: `ModernLadder`, `ModernSeat` (with `EntitySeat`), `ModernSlidingDoor` (drawn by `SlidingDoorRenderer`).
+- `modern.world.LayeredDeposits`: deposits out of layers of stone.
+- `ConnectedModel`: roofs, rows, pillars and bodies that lie on their side, pictures chosen by place.
+- `ModernRecipes` reads stonecutting recipes for machines.
+- `IMultiTile.multiMaxLength(width)`.
+### Fixed
+- Models with `cube_column_horizontal` as parent were missing; panes can have connected textures.
+
+## 3.41.67.10
+### Added
+- `modern.fluid.pipe`: `PipeFlow` (fluid part of a pipe tile), `PumpFlow`, `PipeGraph`, `OpenEnd` (pipes that end in the open), `PipeReactions` (fluids that meet).
+- `modern.fluid`: `FluidArea` (drains and fills lakes), `WorldFluids`, `FluidItems` (fluids into and out of items), `PotionFluid`, `FluidText`.
+- `modern.multi`: `MultiBlocks` joins equal tiles to one body, such as a tank.
+- `modern.client`: `ConnectedModel` (textures that go on over neighbouring blocks), `ModelWraps`, `FluidModels` (fluid blocks without files), `FluidParticle`; `FluidBox` draws boxes of any size.
+- `ModernBlock.looksAround` with `PlacedState`: models that depend on the blocks around.
+- Machine recipes with potions as fluid.
+### Fixed
+- Textures of fluids that no model shows were missing.
+
+## 3.40.67.10
+### Added
+- `modern.redstone`: `BlockDiode` (plate with an input at its back and an output at its front), `LinkNetwork` (redstone without wires, by a pair of items), `ItemField`.
+- `BlockTargeted`: works on the block at one of six sides. `ModernBlock.lookOrder`, `ModernContent.sound`, `TileModern.look` (tiles that hold a part of the block state).
+- `modern.net.TileMessages`: from the screen of a tile to the tile. `modern.client.PartRenderer`: tiles with moving or coloured parts.
+- `IValueHost.valuesOn`: several fields on one side.
+- Modern assets: models of several parts (`neoforge:composite`).
+### Fixed
+- Flat items in a value field sat inside its frame. Modern assets: texture of the lit redstone torch.
+
+## 3.39.67.10
+### Added
+- `modern.filter`: `FilterSlot` (a place on a tile for an item that says what may pass, with an amount), `ItemFilter` (list and attribute filters with their screen), `ItemAttributes`.
+- `modern.value`: `IValueHost` (a different field on each side), `ChoiceBox` (one of several modes with icons), items and icons in a field.
+- `ModernMenus.container`: containers with a screen of their own. `ItemMoves.take` can ask for an exact amount.
+
+## 3.38.67.10
+### Added
+- `modern.air`: `AirCurrent` (stream of air that pushes or pulls entities and works on items, also on belts and depots), `AirProcess` with washing, haunting, smoking and blasting, `AirParticle`.
+- `modern.world.BlockCutter`: breaks a block and collects its drops, fells trees, cacti, sugar cane and chorus plants.
+- `modern.kinetics.TileBlockBreaker`: drills and saws. `modern.logistics.WorkPiece`: one stack in work and its results.
+- `IItemCarrier.eachCarried`, `ItemLine.each`, `Carried.airType`/`airTime`.
+- Modern assets: the anvil texture and the model `block/air` have a 1.12 counterpart.
+
+## 3.37.67.10
+### Added
+- `ILineTaker`, `ILineTunnel`: tiles above an `ItemLine` that take items off it or that they pass through (funnel, tunnel). `ISideInput.carriesFunnel`.
+- `ItemMoves`: takes one kind of item out of any inventory. `Flap`, `modern.client.FlapCurtain`: swinging rubber strips.
+- `modern.block.TileBlockEvents`: short messages to the clients through block events.
+- `ModernShapes.fromNorth`.
+
+## 3.36.67.10
+### Added
+- `modern.logistics.ItemLine`: items moving along a line of blocks (belts): spacing, machines above, passing on to `ISideInput` blocks, falling off, saving. `EntityCarrier`: moves mobs and players on such a line. `ISideInput.slideIn`.
+- `ModelSprites.stitchTall` (sprites that are not square, which 1.12 refuses), `moved` (scrolling textures).
+- `ModernShapes`: `fromSouth`, `union`, `trace` for blocks made of several boxes.
+- `IWrenchable.wrenchedAt`: where the wrench hit the block. `KineticRenderer.extras`.
+
+## 3.35.67.10
+### Added
+- `ModernRecipes`: fluids (`Processing.fluids`, `fluidResults`; names with `.fluid(id, name)`) and heat (`Processing.heat`, `IHeater` for the block below).
+- `modern.recipe.RecipeIndex`: finds the recipes for what lies in an inventory without trying all of them; crafting table recipes for machines (`shapeless`, `compressing`). `RecipeTake`: takes the items and fluids of a recipe.
+- `modern.fluid.FluidRow`: small tanks side by side, each with another fluid.
+- `modern.logistics`: items riding on a block. `Carried`, `IItemCarrier` (depot, belt), `IItemProcessor` (machine above it), `ISideInput`.
+- `modern.block.TileModern`: ticking tile that sends itself once per tick.
+- `modern.client.FluidBox`, `LyingItems`, `ModelSprites.stitch`.
+- `TileKinetic.minimumSpeed`: parts that need a certain speed say so.
+- `-Darchaiclib.rconOnServerThread=true`: RCON commands run in the server thread (for tests).
+- JEI pages of machine recipes: up to nine inputs, equal ones in one slot, fluids, heat, more than one catalyst.
+
+## 3.34.67.10
+### Added
+- `modern.recipe.ModernRecipes`: crafting, smelting and machine recipes of a 1.21 original jar on 1.12. Common tags -> ore dictionary in both directions, conditions, chances. Recipes with items 1.12 does not have are left out, and so are those that would multiply an item (ink sac = black dye).
+- `modern.recipe.ItemApplication`: an item used on a block in the world makes another block.
+- `ArchaicJei.registerMachineCategory`: such recipes in JEI.
+- `ModernItems.exact`: no look-alikes. `ModernFeatures.ore`: veins.
+### Fixed
+- `ModernItems`: grass, fern, the tall flowers, podzol and red sand gave the wrong item.
+- Item temperature: a server crash when an RCON command added an entity in the same moment.
+
+## 3.33.67.10
+### Added
+- `modern.client.ModernObjLoader`: 1.14+ model json with `"loader": "neoforge:obj"` (block states, item models, part models) for every `ModernAssetFixer` domain.
+- `modern.client.ModelSprites`, `PartialModel.variant`: a model with other sprites (one template for every kind of wood).
+- `modern.world.ModernWoods` (planks -> log, modded wood too), `modern.world.ModernFluids.flow`.
+- `modern.kinetics.ItemKinetic`: places a part only where it fits. `modern.goggles.IGoggleProxy`: a block of a structure shows the information of its main block.
+- `IValueBox.valueTapped`, `valueReach`: a short "use" on the field.
+
+## 3.32.67.10
+### Fixed
+- Value box slider: on Cleanroom the cursor was put into the mirrored row, so opening and closing it reversed a motor.
+- `ModernBlock`: no false "states do not fit in meta" warning for blocks that mark computed props in the constructor.
+
+## 3.31.67.10
+### Added
+- `modern.value`: numbers set in the world. `IValueBox` on a tile: a field on the block, hold "use" for a slider; input, checks and network in `ValueBoxes`.
+- `modern.goggles`: `IGoggleInfo` lines beside the crosshair, some of them only with goggles (`Goggles.install`, `alsoWorn`).
+- `modern.wrench`: `IWrenchable`, `WrenchItem`.
+- `modern.placement`: `PlacementHelpers`, "use" puts a block where it belongs, with a preview.
+- `modern.client.ItemModelParts`: another item model on the head, added parts.
+- `modern.kinetics`: `BlockKineticDual`, `BlockKineticHorizontal`, `KineticText`; every `BlockKinetic` can be wrenched, tiles tell stress and overstress; `speedTo`/`speedFrom` for parts without a fixed ratio; smoke at overstress.
+- `ModernProps`: `HORIZONTAL_AXIS`, `ALONG_FIRST`.
+
+## 3.30.67.10
+### Added
+- `modern.kinetics`: rotation networks in the manner of Create (rules derived from its MIT code, notice in META-INF/licenses). `TileKinetic`, `TileGenerator`, `BlockKinetic`, `IRotor`, `ISplitShaft`, `StressValues`, `KineticConfig`: shafts, small and large cogwheels, split shafts, speed and stress. Long lines do not grow the call stack, unloaded chunks are never loaded for a look at them.
+- `modern.kinetics.client`: moving parts. `PartialModel` (models without a block state), `KineticRenderer`, `ShaftEndsRenderer`, `RotorMesh`, `KineticClock`.
+- `ModernLang`: 1.13+ `lang/*.json` of an original jar served as 1.12 `.lang`.
+- `ModernShapes`: turns a box to a side or an axis.
+### Fixed
+- `ModernAssetFixer`: ends of stripped logs.
+
+## 3.29.67.10
+### Added
+- `GeoAnimator`: additive animation of vanilla 1.19+ Java models. `state`, `layer`, `walk` (animateWalk: clip time follows the limb swing), `headLook`, `motion`.
+- `RenderGeoEntity`: `overlay` (one more texture over the model), `alpha` (body opacity), `glow` with a changing strength.
+- `ModernTools.Armor.geo(model, texture)`: armour with a 3D geo model that follows the body of the wearer (`GeoArmorModel`).
+- `RenderGeoArrow`: arrows with a geo model. `GeoRenderer.renderInModelSpace`, `Pose.drop`.
+
+## 3.28.67.10
+### Changed
+- `modern.crawl`: the limbs of `CrawlVisual` are rewritten.
+  - Steps follow the clock of a gait: a slow walk moves one limb after another, a fast one is a diagonal trot. Step length and time on the ground depend on speed.
+  - Every hold is chosen out of many places near the wanted one, by reach, height, surface, crossing of limbs and free way for the elbow.
+  - Hands and feet swing over what lies between two holds, stay within the reach of the arm, roll from heel to toe and never jump.
+  - The body rises before a step, sooner at a run; the neck lifts the head over steps; the hips stay up on the way down until the feet have left.
+  - Stance changes and body shifts start and stop softly. The gaze turns at a limited speed and does not go over the shoulder.
+- `CrawlRig`: `stride`, `strideGain`, `maxStride`, `trotFrom`, `splay`.
+
+## 3.27.67.10
+### Changed
+- `modern.crawl`: more natural movement, made for big creatures. The hips are towed behind the chest along its trail and no longer cut through corners; the body rests on springs and does not jump with the path; the spine bends in turns and from floor to wall; shoulders and hips turn with the steps; slow creatures move one limb after another, fast ones in diagonal pairs; feet are placed ahead of the motion, lifted over obstacles and set down softly. Step length and time follow the size.
+- `CrawlBody`: walks straight over open floor instead of cell by cell; `turn`, `tilt`, `girth`. `CrawlNav`: `tall`, `lowCost`, `sideCost` lead a tall creature through roomy places. `EntityCrawler.posture()`.
+
+## 3.26.67.10
+### Added
+- `modern.mesh`: sculpted skinned meshes in the `.iksm` format. `IksmMesh` (loader and skinning), `IksmPose`, `TwoBoneIk`, `client.IksmModel` (drawing, glow pass, mipmaps for big textures).
+- `modern.crawl`: creatures that move over any surface, without animation files. `CrawlNav` finds paths over floors, walls, ceilings, trees and through one block holes; `CrawlBody` moves along them, leaps and falls; `EntityCrawler` is the entity base; `client.CrawlVisual` puts every hand and foot on real blocks, bends the body to the free height, folds fingers over edges and lets hair and loose parts hang down.
+
+## 3.25.67.10
+### Changed
+- New version scheme `major.backport.port.haev`: modern backports, old-version ports and HaEv (shaders, grass, explosions, utilities) are counted apart. Major 3: HaEv UtilAPI and HellYeahGrass are now parts of the library. The code is the same as in 2.27.75.
+
+## 2.27.75
+### Changed
+- Horror shader is about twice as fast with the same picture:
+  - rays cross empty air in steps of 4, 8 and 16 blocks and need one texture read per step;
+  - light, fog, clouds and blurred reflections are traced for a quarter of their pixels per frame and put together from the previous frames, at the same speed of settling on any frame rate;
+  - water and glass are looked for in one walk; the frame is read in place instead of being copied; smaller bloom textures.
+- Far terrain of Hydra Dominatus gets coarser where the haze hides its detail anyway: about half of the polygons. New setting `farDetail` (0 = leave it as Hydra Dominatus is set).
+- `-Darchaiclib.shaderTimings=true` measures with GPU timestamps and no longer slows the game down.
+
+## 2.27.74
+### Added
+- Horror shader: coloured light. Every lamp shines in its own colour (taken from the texture, so blocks of any mod work) with soft ray-traced shadows, its own highlight on wet and polished surfaces and a glow in the fog.
+- Stained glass colours the light that passes through it, from the sun, the moon and lamps, from any side; several panes filter one another. Coloured beams hang in the dust indoors.
+- Light bounces off blocks once and takes their colour (`quality` 1 and 2).
+- Reflections: what is not on the screen is traced among the blocks. Glass, ice, polished stone and metal blocks reflect.
+### Fixed
+- Horror shader works with the far terrain of Hydra Dominatus: it was painted over with sky. Now it is lit, shaded by hills and sinks into the haze; the haze is thinner when there is far terrain.
+- Walls next to a lamp no longer glow by themselves.
+- Water stayed flat blue and glass opaque when Hydra Dominatus had nothing to draw.
+### Changed
+- Horror shader: clearer colours, thinner mist near the ground, bright coloured light keeps its colour instead of turning white.
+
+## 2.27.73
+### Changed
+- Horror shader written anew. It was a colour filter over the finished picture; now the world is drawn unlit and all light is computed in HDR: voxel-traced soft shadows of the sun and moon, ambient occlusion, directional fire light, damp surfaces with texture relief, puddles, eyes and lamps that really glow.
+- Lit fog with light shafts, low mist outdoors and dust indoors; underwater, blindness and fog of other mods are respected.
+- Volumetric ray-marched clouds with their own shadows, moonlit edges and lightning inside, a cratered moon, stars.
+- Dark water and wet ground reflect the scene and the sky.
+- Bloom, eye adaptation, filmic tone curve, edge smoothing, film grain.
+- A torch in the hand lights the surroundings (`heldLight`).
+- New settings in `config/archaiclib/world_shaders.cfg`: `quality`, `brightness`, `desaturation`, `fog`, `damp`, `reflections`, `detail`, `bloom`, `heldLight`, `aberration`. `strength` and `ink` are gone. Steps aside while a shader pack is active.
+
+## 2.27.72
+### Changed
+- HellYeahGrass realistic style redone after photos of a real lawn: up to 320 thin curved blades per block (was 48) growing in tufts, with veins, dry blades, broad weed leaves, thin patches, and soil under them instead of the pixel texture.
+- Grass light: sun shining through blades, dark depth between them, shade cast by taller grass towards the sun, sky sheen.
+- Grass speed: density follows the size on screen, five blade LODs, chunks split into 8x8 / 4x4 cells, noise from a texture, 20 bytes per block instead of 56, front-to-back order, chunks hidden behind terrain are skipped (`occlusionCulling`), rebuilds limited to about 2 ms per frame.
+- Untouched old values in `config/archaiclib/hyg.cfg` move to the new defaults once.
+### Fixed
+- Vegetation never appeared in a chunk that had none (or only far below / above) until the chunk was reloaded.
+
+## 2.27.71
+### Fixed
+- Horror shader: no white halo around silhouettes against the sky, nights are readable again.
+
+## 2.27.70
+### Changed
+- Horror shader redone in a black metal / DSBM style: no fog, sharp near-monochrome image, deep blacks, ink outlines, red stays blood red. The `mist` setting is replaced by `sharpness`, `contrast`, `ink` and `blood`.
+
+## 2.27.69
+### Added
+- HellYeahGrass 1.5 (grass, cattails, vines) is now part of ArchaicLib (`com.electrifiedded.archaiclib.hyg`), settings in `config/archaiclib/hyg.cfg` (an old `config/hyg.cfg` is copied). With the standalone `hyg` mod installed the lib's copy stays off.
+### Removed
+- Lumenized emissive bloom (LGPL code) with its chunk render layer, mixins, shaders and settings.
+- The unused "World shaders" settings (`config/archaiclib/shaders.cfg`) and the unused `arc` shader. REE and explosion shaders are unchanged.
+
+## 2.26.69
+### Added
+- One log line per finished HaEv explosion: source, radius, blocks broken, entities hit and damaged.
+
+## 2.26.68
+### Fixed
+- HaEv explosions (also replaced vanilla ones) did no damage and broke nothing when a mod block threw in `getExplosionResistance` (Thermal Foundation ore fluids). A throwing block or entity is now skipped with one warning.
+### Changed
+- Explosion visuals follow the burst height: free-air bursts are an even sphere without dirt jets, stem or ground dust; ground bursts keep the lobes and the mushroom. Under water there is spray instead of fire and dust.
+
+## 2.26.67
+### Added
+- HaEv UtilAPI is now part of ArchaicLib (`com.electrifiedded.archaiclib.haev`): GUI constructor, multiblock framework and hatches, energy and item/fluid pipes, Realistic Energy Engine, explosions, bloom, item temperature and climate, example machines. Remove the standalone `haevutilapi` jar.
+- Old worlds: `haevutilapi:` ids are remapped to `archaiclib:`, settings are copied from `config/haevutilapi` to `config/archaiclib`.
+### Changed
+- Climate and item temperature are off by default (`config/archaiclib/climate`, `enabled`).
+
+## 2.25.67
+### Added (modern backports)
+- Babaika mods: config `new_design` (on by default) renders the `_new` design files of the port, false keeps the original ones.
+
 ## 2.24.67
 ### Added (modern backports)
 - Switchable designs for geo entities: `RenderGeoEntity.designs(() -> "_new")` picks `*_new` model, animation, texture and glow files and falls back to the original ones (`GeoDesigns`).

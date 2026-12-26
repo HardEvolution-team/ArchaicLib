@@ -97,6 +97,9 @@ public final class BabaikaConfig {
     @C("How far it hears mining, fighting, doors and sprinting (blocks, scaled by noise loudness)") @RangeI(min = 0, max = 128)
     public int hearing_range;
 
+    @C("Use the port's new creature design (files with the _new suffix, if it ships any); false = the original look")
+    public boolean new_design;
+
     private Configuration file;
 
     BabaikaConfig(BabaikaSpec s) {
@@ -135,6 +138,7 @@ public final class BabaikaConfig {
         movement_speed = s.SPEED;
         depth_strider_bonus = 1.5;
         smart_ai = true;
+        new_design = true;
         douse_lights = true;
         chase_speed_limit = 7.5;
         hearing_range = 40;

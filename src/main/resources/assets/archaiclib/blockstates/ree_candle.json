@@ -1,0 +1,13 @@
+{
+    "variants": {
+        "lit=true": {
+            "model": "archaiclib:ree_candle"
+        },
+        "lit=false": {
+            "model": "archaiclib:ree_candle"
+        },
+        "inventory": {
+            "model": "archaiclib:ree_candle"
+        }
+    }
+}

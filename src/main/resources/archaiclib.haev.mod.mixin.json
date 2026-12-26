@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.electrifiedded.archaiclib.haev.mixin.mod",
+  "compatibilityLevel": "JAVA_8",
+  "target": "@env(MOD)",
+  "client": [ 
+    "AccessorRenderChunks", "AccessorRenderGlobal", "AccessorViewFrustum", "MixinEntityRendererClouds", "MixinHydraDetail"],
+  "mixins": [],
+  "server": [],
+  "setSourceFile": true,
+  "minVersion": "0.8.7"
+}

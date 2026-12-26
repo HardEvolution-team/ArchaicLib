@@ -1,0 +1,139 @@
+{
+    "parent": "block/block",
+    "ambientocclusion": false,
+    "textures": {
+        "wax": "minecraft:blocks/wool_colored_white",
+        "wick": "minecraft:blocks/wool_colored_black",
+        "particle": "minecraft:blocks/wool_colored_white"
+    },
+    "elements": [
+        {
+            "from": [
+                6,
+                0,
+                6
+            ],
+            "to": [
+                10,
+                8,
+                10
+            ],
+            "faces": {
+                "down": {
+                    "uv": [
+                        6,
+                        6,
+                        10,
+                        10
+                    ],
+                    "texture": "#wax",
+                    "cullface": "down"
+                },
+                "up": {
+                    "uv": [
+                        6,
+                        6,
+                        10,
+                        10
+                    ],
+                    "texture": "#wax"
+                },
+                "north": {
+                    "uv": [
+                        6,
+                        8,
+                        10,
+                        16
+                    ],
+                    "texture": "#wax"
+                },
+                "south": {
+                    "uv": [
+                        6,
+                        8,
+                        10,
+                        16
+                    ],
+                    "texture": "#wax"
+                },
+                "west": {
+                    "uv": [
+                        6,
+                        8,
+                        10,
+                        16
+                    ],
+                    "texture": "#wax"
+                },
+                "east": {
+                    "uv": [
+                        6,
+                        8,
+                        10,
+                        16
+                    ],
+                    "texture": "#wax"
+                }
+            }
+        },
+        {
+            "from": [
+                7.5,
+                8,
+                7.5
+            ],
+            "to": [
+                8.5,
+                9.5,
+                8.5
+            ],
+            "faces": {
+                "up": {
+                    "uv": [
+                        7,
+                        7,
+                        8,
+                        8
+                    ],
+                    "texture": "#wick"
+                },
+                "north": {
+                    "uv": [
+                        7,
+                        6,
+                        8,
+                        8
+                    ],
+                    "texture": "#wick"
+                },
+                "south": {
+                    "uv": [
+                        7,
+                        6,
+                        8,
+                        8
+                    ],
+                    "texture": "#wick"
+                },
+                "west": {
+                    "uv": [
+                        7,
+                        6,
+                        8,
+                        8
+                    ],
+                    "texture": "#wick"
+                },
+                "east": {
+                    "uv": [
+                        7,
+                        6,
+                        8,
+                        8
+                    ],
+                    "texture": "#wick"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,40 @@
+// Classic two-transistor astable multivibrator with its own 9 V battery: the two LEDs blink
+// alternately about once a second. Place it and watch — no wiring needed. The +/- pins tap the
+// internal battery if you want to power something else from it.
+{
+  "id": "led_flasher",
+  "name": "LED Flasher",
+  "description": ["Astable multivibrator, 2x BC547, own 9 V battery.", "Tune the timing capacitors in the GUI."],
+  "color": "#1E5A2E",
+  "pins": [
+    { "name": "+", "at": [0, 0], "polarity": "+" },
+    { "name": "-", "at": [6, 0], "polarity": "-" }
+  ],
+  "body": { "from": [1, 0, 0], "to": [5, 0, 0] },
+  "components": [
+    { "id": "BAT",  "type": "battery",  "between": ["+", "-"], "voltage": 9, "capacity": "500mAh", "resistance": 1.5 },
+
+    { "id": "RL1",  "type": "resistor", "between": ["+", "a1"], "resistance": "390" },
+    { "id": "LED1", "type": "led",      "between": ["a1", "c1"], "color": "red",   "vf": 1.9 },
+    { "id": "Q1",   "type": "npn",      "c": "c1", "b": "b1", "e": "-", "beta": 300 },
+
+    { "id": "RL2",  "type": "resistor", "between": ["+", "a2"], "resistance": "390" },
+    { "id": "LED2", "type": "led",      "between": ["a2", "c2"], "color": "green", "vf": 2.1 },
+    { "id": "Q2",   "type": "npn",      "c": "c2", "b": "b2", "e": "-", "beta": 300 },
+
+    { "id": "C1",   "type": "capacitor", "between": ["c1", "b2"], "capacitance": "22uF" },
+    { "id": "C2",   "type": "capacitor", "between": ["c2", "b1"], "capacitance": "22uF", "initialVoltage": 1 },
+    { "id": "RB1",  "type": "resistor",  "between": ["+", "b1"], "resistance": "47k" },
+    { "id": "RB2",  "type": "resistor",  "between": ["+", "b2"], "resistance": "47k" }
+  ],
+  "controls": [
+    { "label": "Timing C1", "component": "C1", "property": "capacitance", "series": "E6" },
+    { "label": "Timing C2", "component": "C2", "property": "capacitance", "series": "E6" }
+  ],
+  "readouts": [
+    { "label": "Battery",   "component": "BAT",  "quantity": "state" },
+    { "label": "LED1",      "component": "LED1", "quantity": "brightness" },
+    { "label": "LED2",      "component": "LED2", "quantity": "brightness" }
+  ],
+  "display": { "voltage": ["+", "-"], "current": "BAT" }
+}

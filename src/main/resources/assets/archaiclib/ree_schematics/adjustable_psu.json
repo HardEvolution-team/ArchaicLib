@@ -1,0 +1,33 @@
+// A regulated supply: zener reference + emitter-follower pass transistor, powered from an
+// internal 24 V source. Pick the output voltage in the GUI, flip it on/off with right-click.
+{
+  "id": "adjustable_psu",
+  "name": "Regulated PSU",
+  "color": "#303440",
+  "toggle": "SW",
+  "pins": [
+    { "name": "out", "at": [0, 0], "polarity": "+" },
+    { "name": "gnd", "at": [3, 0], "polarity": "-" }
+  ],
+  "body": { "from": [1, 0, 0], "to": [2, 0, 1] },
+  "components": [
+    { "id": "SRC", "type": "vsource",  "between": ["raw", "gnd"], "voltage": 24, "resistance": 0.5 },
+    { "id": "SW",  "type": "switch",   "between": ["raw", "vin"], "closed": true },
+    { "id": "R1",  "type": "resistor", "between": ["vin", "ref"], "resistance": "1k" },
+    { "id": "DZ",  "type": "zener",    "between": ["gnd", "ref"], "zenerVoltage": 12.7, "resistance": 2 },
+    { "id": "Q1",  "type": "npn",      "c": "vin", "b": "ref", "e": "out", "beta": 80,
+      "maxPower": "40W", "failMode": "short" },
+    { "id": "LED", "type": "led",      "between": ["out", "ledk"], "color": "#40FF40", "nominalCurrent": "5mA" },
+    { "id": "RL",  "type": "resistor", "between": ["ledk", "gnd"], "resistance": "2.2k" }
+  ],
+  "controls": [
+    { "label": "Output", "component": "DZ", "property": "breakdown",
+      "options": [ { "label": "3.3 V", "value": 4.0 }, { "label": "5 V", "value": 5.7 },
+                   { "label": "9 V", "value": 9.7 }, { "label": "12 V", "value": 12.7 } ] }
+  ],
+  "readouts": [
+    { "label": "Output", "nets": ["out", "gnd"], "quantity": "mean" },
+    { "label": "Pass transistor", "component": "Q1", "quantity": "power" }
+  ],
+  "display": { "voltage": ["out", "gnd"], "current": "Q1" }
+}

@@ -1,0 +1,1 @@
+После каждого изменения ArchaicLib собери мод (Gradle build на JDK 25) и после успешной сборки обнови обычный релизный JAR в `%APPDATA%\FreesmLauncher\instances\OldVersionsPORT\minecraft\mods`. Проверь совпадение хеша с результатом сборки и оставь активной только новую версию ArchaicLib. Старую версию с другим именем отключи суффиксом `.disabled`.

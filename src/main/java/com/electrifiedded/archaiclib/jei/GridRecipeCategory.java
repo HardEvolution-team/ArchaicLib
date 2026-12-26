@@ -47,7 +47,7 @@ class GridRecipeCategory implements IRecipeCategory<GridRecipeCategory.Wrapper> 
         this.cat = cat;
         this.background = gui.createBlankDrawable(cat.width * 18 + 60, Math.max(cat.height * 18, 26) + cat.footerLines * 10);
         this.slot = gui.getSlotDrawable();
-        this.icon = cat.catalyst.isEmpty() ? null : gui.createDrawableIngredient(cat.catalyst);
+        this.icon = cat.catalyst().isEmpty() ? null : gui.createDrawableIngredient(cat.catalyst());
     }
 
     @Override

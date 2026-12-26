@@ -55,6 +55,10 @@ public final class ModernItems {
                 {"netherite_boots", "diamond_boots"}, {"crossbow", "bow"}, {"trident", "iron_sword"}, {"spyglass", "compass"},
                 {"glow_ink_sac", "glowstone_dust"}, {"honey_bottle", "potion"}, {"honeycomb", "sugar"}, {"sweet_berries", "apple"},
                 {"glow_berries", "apple"}, {"suspicious_stew", "mushroom_stew"}, {"dried_kelp", "cooked_fish@0"},
+                {"red_sand", "sand@1"}, {"podzol", "dirt@2"},
+                {"short_grass", "tallgrass@1"}, {"grass", "tallgrass@1"}, {"fern", "tallgrass@2"}, {"grass_block", "grass"},
+                {"sunflower", "double_plant@0"}, {"lilac", "double_plant@1"}, {"tall_grass", "double_plant@2"},
+                {"large_fern", "double_plant@3"}, {"rose_bush", "double_plant@4"}, {"peony", "double_plant@5"},
         };
         for (String[] e : t) TABLE.put(e[0], e[1]);
     }
@@ -92,6 +96,20 @@ public final class ModernItems {
             if (it != Items.AIR) return new ItemStack(it, count, b.damageDropped(s));
         }
         return ItemStack.EMPTY;
+    }
+
+    /** words of ids that came after 1.12: {@link #stack} gives a look-alike for them */
+    private static final java.util.regex.Pattern LATER = java.util.regex.Pattern.compile("(^|_)(deepslate|blackstone|copper|tuff|calcite|dripstone|amethyst"
+            + "|warped|crimson|mangrove|cherry|bamboo|pale|mud|muddy|netherite|basalt|sculk|kelp|coral|honey|honeycomb|scute|turtle|crossbow|trident|spyglass|glow"
+            + "|berries|suspicious|cornflower|lily_of_the_valley|wither_rose|torchflower|pitcher|petals|campfire|barrel|smoker|blast_furnace|loom|composter"
+            + "|lectern|grindstone|stonecutter|bell|raw|rooted|powder_snow|lodestone|respawn|crying|ancient|target|shroomlight|froglight|moss|azalea|candle"
+            + "|tinted|gilded|bee|beehive|scaffolding|conduit|lightning|seagrass|piglin_head|soul_(soil|torch|lantern)|sea_pickle|nether_gold_ore"
+            + "|stripped|cut_sandstone|smooth_(quartz|sandstone|red_sandstone|stone)|cartography|fletching|smithing|decorated|chiseled_bookshelf)(_|$)|^(lantern|chain|iron_chain|packed_mud)$");
+
+    /** Like {@link #stack}, but EMPTY where 1.12 only has a look-alike. For recipes. */
+    public static ItemStack exact(String modernId) {
+        String id = norm(modernId);
+        return LATER.matcher(id.substring(id.indexOf(':') + 1)).find() ? ItemStack.EMPTY : stack(id);
     }
 
     /** 1.12 ids that exist but stand for a whole family there (the modern id with that name means one variant). */

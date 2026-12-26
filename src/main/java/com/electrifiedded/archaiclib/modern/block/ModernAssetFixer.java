@@ -52,13 +52,14 @@ public final class ModernAssetFixer {
                 {"door_top_left", "door_top"}, {"door_top_right", "door_top_rh"},
                 {"door_bottom_left_open", "door_bottom_rh"}, {"door_bottom_right_open", "door_bottom"},
                 {"door_top_left_open", "door_top_rh"}, {"door_top_right_open", "door_top"},
-                {"slab", "half_slab"}, {"slab_top", "upper_slab"},
+                {"slab", "half_slab"}, {"cube_column_horizontal", "cube_column"}, {"slab_top", "upper_slab"},
                 {"template_glass_pane_post", "pane_post"}, {"template_glass_pane_side", "pane_side"},
                 {"template_glass_pane_side_alt", "pane_side_alt"}, {"template_glass_pane_noside", "pane_noside"},
                 {"template_glass_pane_noside_alt", "pane_noside_alt"},
                 {"grass_block", "grass_normal"}, {"template_torch", "torch"}, {"template_torch_wall", "torch_wall"},
                 {"template_single_face", "block"}, {"leaves", "leaves"},
         };
+        TEX.put("blocks/redstone_torch", "blocks/redstone_torch_on");
         for (String[] e : p) PARENTS.put("block/" + e[0], "block/" + e[1]);
         PARENTS.put("item/template_spawn_egg", "item/generated");
         // 1.13 flattening: vanilla texture names that changed (without the blocks/ items/ folder)
@@ -73,12 +74,15 @@ public final class ModernAssetFixer {
             TEX.put("blocks/" + woods[i] + "_door_top", "blocks/door_" + (i == 0 ? "wood" : woods12[i]) + "_upper");
             TEX.put("blocks/" + woods[i] + "_sapling", "blocks/sapling_" + (i == 5 ? "roofed_oak" : woods12[i]));
             TEX.put("blocks/stripped_" + woods[i] + "_log", "blocks/log_" + woods12[i]);
+            TEX.put("blocks/stripped_" + woods[i] + "_log_top", "blocks/log_" + woods12[i] + "_top");
         }
         String[][] t = {
                 {"stone_bricks", "stonebrick"}, {"mossy_stone_bricks", "stonebrick_mossy"}, {"cracked_stone_bricks", "stonebrick_cracked"},
                 {"chiseled_stone_bricks", "stonebrick_carved"}, {"bricks", "brick"}, {"grass_block_top", "grass_top"},
                 {"grass_block_side", "grass_side"}, {"short_grass", "tallgrass"}, {"grass", "tallgrass"}, {"dirt_path_top", "grass_path_top"},
-                {"cobblestone", "cobblestone"}, {"mossy_cobblestone", "cobblestone_mossy"}, {"smooth_stone", "stone_slab_top"},
+                {"rail", "rail_normal"}, {"powered_rail", "rail_golden"}, {"powered_rail_on", "rail_golden_powered"}, {"detector_rail", "rail_detector"}, {"detector_rail_on", "rail_detector_powered"},
+                {"stonecutter_bottom", "stone_slab_top"}, {"smooth_stone_slab_side", "stone_slab_side"}, {"white_concrete_powder", "concrete_powder_white"}, {"light_blue_concrete_powder", "concrete_powder_light_blue"},
+                {"activator_rail", "rail_activator"}, {"activator_rail_on", "rail_activator_powered"}, {"piston_top", "piston_top_normal"}, {"copper_block", "hardened_clay_stained_orange"}, {"cobblestone", "cobblestone"}, {"mossy_cobblestone", "cobblestone_mossy"}, {"smooth_stone", "stone_slab_top"},
                 {"granite", "stone_granite"}, {"diorite", "stone_diorite"}, {"andesite", "stone_andesite"},
                 {"polished_granite", "stone_granite_smooth"}, {"polished_diorite", "stone_diorite_smooth"}, {"polished_andesite", "stone_andesite_smooth"},
                 {"nether_bricks", "nether_brick"}, {"red_nether_bricks", "red_nether_brick"}, {"end_stone_bricks", "end_bricks"},
@@ -89,7 +93,7 @@ public final class ModernAssetFixer {
                 {"cobweb", "web"}, {"magma", "magma"}, {"red_sand", "red_sand"}, {"sandstone", "sandstone_normal"},
                 {"sandstone_top", "sandstone_top"}, {"redstone_lamp", "redstone_lamp_off"}, {"spawner", "mob_spawner"},
                 {"bookshelf", "bookshelf"}, {"hay_block_side", "hay_block_side"}, {"podzol_top", "dirt_podzol_top"},
-                {"coarse_dirt", "coarse_dirt"}, {"rooted_dirt", "dirt"}, {"water_still", "water_still"}, {"lava_still", "lava_still"},
+                {"coarse_dirt", "coarse_dirt"}, {"rooted_dirt", "dirt"}, {"anvil", "anvil_base"}, {"water_still", "water_still"}, {"lava_still", "lava_still"},
         };
         for (String[] e : t) TEX.put("blocks/" + e[0], "blocks/" + e[1]);
         String[] colors = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
@@ -117,6 +121,8 @@ public final class ModernAssetFixer {
         installed = true;
         OriginalModAssets.addTransformer(ModernAssetFixer::apply);
     }
+
+    public static boolean handles(String domain) { return DOMAINS.contains(domain); }
 
     /** Rewrites one 1.20 variant (property -> value, already without unknown props) into the 1.12 block's. */
     public static void keyMapper(Block b, Function<Map<String, String>, Map<String, String>> fn) { KEY_MAPPERS.put(b, fn); }
@@ -164,6 +170,7 @@ public final class ModernAssetFixer {
 
     private static byte[] model(byte[] data) {
         JsonObject o = parse(data);
+        if (o.has("children") && o.has("loader")) composite(o);
         if (o.has("parent")) {
             String par = o.get("parent").getAsString();
             String v = vanillaRef(par);
@@ -187,7 +194,33 @@ public final class ModernAssetFixer {
             }
         }
         o.remove("render_type");
+        // armour trims are not in 1.12; their models want pictures that 1.20 makes itself
+        if (o.has("overrides") && o.get("overrides").isJsonArray()) {
+            JsonArray keep = new JsonArray();
+            for (JsonElement e : o.getAsJsonArray("overrides")) {
+                JsonObject when = e.isJsonObject() ? e.getAsJsonObject().getAsJsonObject("predicate") : null;
+                if (when == null || !when.has("trim_type") && !when.has("minecraft:trim_type")) keep.add(e);
+            }
+            if (keep.size() == 0) o.remove("overrides"); else o.add("overrides", keep);
+        }
         return out(o);
+    }
+
+    /** a model of several parts for different render layers: all parts in one */
+    private static void composite(JsonObject o) {
+        JsonArray all = new JsonArray();
+        JsonObject tex = o.has("textures") ? o.getAsJsonObject("textures") : new JsonObject();
+        for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("children").entrySet()) {
+            JsonObject c = e.getValue().getAsJsonObject();
+            // a part that only points to another model would need that file
+            if (!c.has("elements")) return;
+            if (c.has("textures")) for (Map.Entry<String, JsonElement> t : c.getAsJsonObject("textures").entrySet()) tex.add(t.getKey(), t.getValue());
+            all.addAll(c.getAsJsonArray("elements"));
+        }
+        o.add("textures", tex);
+        o.add("elements", all);
+        o.remove("children");
+        o.remove("loader");
     }
 
     // ---- blockstates ----
@@ -240,6 +273,8 @@ public final class ModernAssetFixer {
         int c = v.indexOf(':');
         String ns = c < 0 ? "minecraft" : v.substring(0, c);
         String path = c < 0 ? v : v.substring(c + 1);
+        // no such model in 1.12
+        if (ns.equals("minecraft") && path.equals("block/air")) return "archaiclib:empty";
         if (path.startsWith("block/")) path = path.substring(6);
         else path = "../" + path; // models/block/../x
         return ns + ":" + path;

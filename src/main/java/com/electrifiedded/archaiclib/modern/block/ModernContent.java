@@ -80,6 +80,19 @@ public final class ModernContent {
     /** item registered but its model is handled elsewhere (geo/TEISR) */
     public <I extends Item> I itemNoModel(String name, I i) { item(name, i); noModel.add(i); return i; }
 
+    private final List<net.minecraft.util.SoundEvent> sounds = new ArrayList<>();
+    /** a sound of the original's sounds.json */
+    public net.minecraft.util.SoundEvent sound(String name) {
+        net.minecraft.util.ResourceLocation id = new net.minecraft.util.ResourceLocation(modid, name);
+        // asked for twice: the same one
+        for (net.minecraft.util.SoundEvent o : sounds) if (id.equals(o.getRegistryName())) return o;
+        net.minecraft.util.SoundEvent s = new net.minecraft.util.SoundEvent(id).setRegistryName(id);
+        sounds.add(s);
+        return s;
+    }
+    @SubscribeEvent
+    public void onSounds(RegistryEvent.Register<net.minecraft.util.SoundEvent> e) { for (net.minecraft.util.SoundEvent s : sounds) e.getRegistry().register(s); }
+
     public Block block(String name) { return blocks.get(name); }
     public Item item(String name) { return items.get(name); }
     public Collection<Block> blocks() { return blocks.values(); }

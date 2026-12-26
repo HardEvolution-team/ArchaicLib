@@ -16,6 +16,10 @@ public final class ModernProps {
     /** HorizontalDirectionalBlock.FACING */
     public static final PropertyDirection FACING4 = PropertyDirection.create("facing", EnumFacing.Plane.HORIZONTAL);
     public static final PropertyEnum<EnumFacing.Axis> AXIS = PropertyEnum.create("axis", EnumFacing.Axis.class);
+    /** BlockStateProperties.HORIZONTAL_AXIS */
+    public static final PropertyEnum<EnumFacing.Axis> HORIZONTAL_AXIS = PropertyEnum.create("axis", EnumFacing.Axis.class, EnumFacing.Axis.X, EnumFacing.Axis.Z);
+    /** of the two axes across a facing the first one (x before y before z) */
+    public static final PropertyBool ALONG_FIRST = PropertyBool.create("axis_along_first");
     public static final PropertyBool LIT = PropertyBool.create("lit");
     public static final PropertyBool HANGING = PropertyBool.create("hanging");
     public static final PropertyBool OPEN = PropertyBool.create("open");
@@ -37,6 +41,9 @@ public final class ModernProps {
         @Override public String getName() { return name().toLowerCase(java.util.Locale.ROOT); }
     }
     public static final PropertyEnum<AttachFace> FACE = PropertyEnum.create("face", AttachFace.class);
+
+    /** the same three under another name, see {@code BlockTargeted} */
+    public static final PropertyEnum<AttachFace> TARGET = PropertyEnum.create("target", AttachFace.class);
 
     /** 1.20 WallSide */
     public enum WallSide implements IStringSerializable {

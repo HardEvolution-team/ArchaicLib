@@ -9,7 +9,8 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION)
+@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION,
+        guiFactory = "com.electrifiedded.archaiclib.haev.client.config.HaevGuiFactory")
 public class ExampleMod {
 
     @Mod.Instance(Reference.MOD_ID)
@@ -34,16 +35,28 @@ public class ExampleMod {
     @Mod.EventHandler
     public void serverStarting(net.minecraftforge.fml.common.event.FMLServerStartingEvent event) {
         com.electrifiedded.archaiclib.modern.babaika.BabaikaFactory.serverStarting(event);
+        com.electrifiedded.archaiclib.haev.HaevModule.INSTANCE.serverStarting(event);
         if (Boolean.getBoolean("archaiclib.testCommands")) event.registerServerCommand(new com.electrifiedded.archaiclib.debug.GenTestCommand());
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(net.minecraftforge.fml.common.event.FMLServerStoppedEvent event) {
+        com.electrifiedded.archaiclib.haev.HaevModule.INSTANCE.serverStopped(event);
     }
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         com.electrifiedded.archaiclib.modern.entity.ModernSerializers.init();
+        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new net.minecraft.util.ResourceLocation(Reference.MOD_ID, "seat"), com.electrifiedded.archaiclib.modern.entity.EntitySeat.class, Reference.MOD_ID + ".seat", 1, this, 80, Integer.MAX_VALUE, false);
+        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new net.minecraft.util.ResourceLocation(Reference.MOD_ID, "contraption"), com.electrifiedded.archaiclib.modern.contraption.EntityDriven.class, Reference.MOD_ID + ".contraption", 2, this, 160, 20, false);
+        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new net.minecraft.util.ResourceLocation(Reference.MOD_ID, "glue"), com.electrifiedded.archaiclib.modern.contraption.EntityGlue.class, Reference.MOD_ID + ".glue", 3, this, 160, Integer.MAX_VALUE, false);
+        com.electrifiedded.archaiclib.modern.contraption.ContraptionNet.install();
         LOGGER.info("Hello From {}!", Reference.MOD_NAME);
         LOGGER.info("Proxy is {}", proxy);
+        com.electrifiedded.archaiclib.haev.HaevIdFix.install();
         com.electrifiedded.archaiclib.original.OriginalModAssets.setGameDir(net.minecraftforge.fml.common.Loader.instance().getConfigDir().getParentFile());
         proxy.initLegacyRendering();
+        com.electrifiedded.archaiclib.haev.HaevModule.INSTANCE.preInit(event);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.modern.potion.ModernEffects.class);
         com.electrifiedded.archaiclib.ghost.GhostRecipeTransfer.initNetwork();
         com.electrifiedded.archaiclib.modern.data.PlayerVars.init();

@@ -1,0 +1,8 @@
+{
+  "ree.spark": { "category": "block", "sounds": [ "archaiclib:ree/spark1", "archaiclib:ree/spark2", "archaiclib:ree/spark3" ] },
+  "ree.arc_buzz": { "category": "block", "sounds": [ { "name": "archaiclib:ree/arc_buzz", "stream": false } ] },
+  "ree.arc_roar": { "category": "block", "sounds": [ { "name": "archaiclib:ree/arc_roar", "stream": false } ] },
+  "ree.corona": { "category": "block", "sounds": [ { "name": "archaiclib:ree/corona", "stream": false } ] },
+  "ree.zap": { "category": "block", "sounds": [ "archaiclib:ree/zap" ] },
+  "ree.sizzle": { "category": "block", "sounds": [ "archaiclib:ree/sizzle" ] }
+}

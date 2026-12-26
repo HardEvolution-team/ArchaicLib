@@ -17,6 +17,11 @@ public class ModernPane extends BlockPane {
     }
     @SideOnly(Side.CLIENT) @Override public BlockRenderLayer getRenderLayer() { return layer; }
 
+    private boolean looksAround;
+    /** the model gets a {@link PlacedState} */
+    public ModernPane looksAround() { looksAround = true; return this; }
+    @Override public net.minecraft.block.state.IBlockState getExtendedState(net.minecraft.block.state.IBlockState s, net.minecraft.world.IBlockAccess w, net.minecraft.util.math.BlockPos pos) { return looksAround ? new PlacedState(s, w, pos) : s; }
+
     // ---- procedures (ModernBehavior) ----
     protected final ModernBehavior behavior = new ModernBehavior();
     /** wire MCreator procedures: {@code block.behavior().onTick(...).onUse(...)} */

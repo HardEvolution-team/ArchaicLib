@@ -84,6 +84,16 @@ public final class ModernFeatures {
         }
     }
 
+    /** Veins in the stone of the overworld, like the 1.20 "ore" feature with count and a uniform height. */
+    public static void ore(java.util.function.Supplier<IBlockState> ore, int size, int count, int minY, int maxY, BooleanSupplier enabled) {
+        GameRegistry.registerWorldGenerator((rand, cx, cz, w, gen, prov) -> {
+            if (w.isRemote || w.provider.getDimension() != 0 || !enabled.getAsBoolean()) return;
+            net.minecraft.world.gen.feature.WorldGenMinable vein = new net.minecraft.world.gen.feature.WorldGenMinable(ore.get(), size);
+            // the vein itself adds 8 to x and z
+            for (int i = 0; i < count; i++) vein.generate(w, rand, new BlockPos(cx * 16 + rand.nextInt(16), minY + rand.nextInt(maxY - minY + 1), cz * 16 + rand.nextInt(16)));
+        }, 10);
+    }
+
     public interface Placer { void place(World w, BlockPos p, IBlockState s, Random rand); }
 
     /** y of the first free block above the surface: WORLD_SURFACE stops at fluids, OCEAN_FLOOR goes through them. */
