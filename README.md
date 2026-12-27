@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.67.12 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.47.67.13 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.67.12`:
+`major.backport.port.haev`, for example `3.47.67.13`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,14 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.47.67.13
+
+Texture packs:
+
+- New group "Texture Packs" in the mod's settings, beside "World Shaders". Everything in it is off by default.
+- First pack, Gothic: 1024x1024 oak logs and planks, furnace (cold and burning), crafting table and torches. Torches get a model of their own: shaft with iron bands, cage, burning coal and moving flames. The player's own resource packs still go above it.
+- With the Horror shader these blocks have real depth: the eye looks into the relief, the sun, lamps and the torch in the hand light its slopes and cast shadows inside it, iron gleams, embers glow. Depth and shadows can be set. Other shader packs show the pictures without the depth.
 
 ### 3.47.67.12
 

@@ -37,6 +37,8 @@ public final class VintageFixCompat {
                     ((OriginalJarResourcePack) pack).listPaths(filter)));
             register.invoke(null, com.electrifiedded.archaiclib.client.texture.GeneratedTexturePack.class, proxy(adapter, (pack, filter) ->
                     ((com.electrifiedded.archaiclib.client.texture.GeneratedTexturePack) pack).listPaths(filter)));
+            register.invoke(null, com.electrifiedded.archaiclib.haev.client.config.GothicPack.class, proxy(adapter, (pack, filter) ->
+                    ((com.electrifiedded.archaiclib.haev.client.config.GothicPack) pack).listPaths(filter)));
             register.invoke(null, LegacyModelResourcePack189.class, proxy(adapter, (pack, filter) -> {
                 @SuppressWarnings("unchecked")
                 Collection<String> c = (Collection<String>) listOther.invoke(null, ((LegacyModelResourcePack189) pack).getSource(), filter);

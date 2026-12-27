@@ -38,6 +38,7 @@ public class HaevGuiFactory implements IModGuiFactory {
         elements.add(ConfigElement.from(com.electrifiedded.archaiclib.hyg.GrassConfig.class));
         elements.add(ConfigElement.from(ClimateConfig.class));
         elements.add(ConfigElement.from(WorldShaders.class));
+        elements.add(ConfigElement.from(TexturePacks.class));
         return new GuiConfig(parent, elements, Tags.MOD_ID, false, false,
                 I18n.format("archaiclib.config"));
     }

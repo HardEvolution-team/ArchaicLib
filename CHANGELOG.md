@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.47.67.13
+
+Texture packs:
+
+- New group "Texture Packs" in the mod's settings, beside "World Shaders". Everything in it is off by default.
+- First pack, Gothic: 1024x1024 oak logs and planks, furnace (cold and burning), crafting table and torches. Torches get a model of their own: shaft with iron bands, cage, burning coal and moving flames. The player's own resource packs still go above it.
+- With the Horror shader these blocks have real depth: the eye looks into the relief, the sun, lamps and the torch in the hand light its slopes and cast shadows inside it, iron gleams, embers glow. Depth and shadows can be set. Other shader packs show the pictures without the depth.
+
 ## 3.47.67.12
 
 Horror shader:

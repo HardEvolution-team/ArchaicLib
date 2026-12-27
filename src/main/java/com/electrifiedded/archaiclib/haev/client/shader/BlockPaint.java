@@ -33,6 +33,7 @@ final class BlockPaint {
     /** r, g, b: colour of the surface, of the light behind glass, or of the lamp (largest channel 1). */
     static final class Paint {
         int kind, level;
+        byte stuff;                 // ReliefTextures.code
         float r, g, b, size = .35f;
     }
 
@@ -80,6 +81,7 @@ final class BlockPaint {
             Block block = state.getBlock();
             p.level = Math.max(0, Math.min(15, state.getLightValue()));
             p.kind = kind(state, block, m);
+            p.stuff = ReliefTextures.code(state);
             float[] c = p.level > 0 ? lampColor(state) : p.kind == GLASS || p.kind == PANE ? glassColor(state) : p.kind == 0 ? null : surfaceColor(state);
             if (c != null) {
                 p.r = c[0];
@@ -91,7 +93,7 @@ final class BlockPaint {
                 if (p.kind != LAMP || m == Material.LAVA) p.size = .9f;
             }
         } catch (Throwable t) { // a block of another mod that cannot stand being asked: it is just air for light
-            p.kind = p.level = 0;
+            p.kind = p.level = p.stuff = 0;
         }
         return p;
     }

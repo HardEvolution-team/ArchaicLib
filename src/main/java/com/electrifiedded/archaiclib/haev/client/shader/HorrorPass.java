@@ -58,15 +58,25 @@ public final class HorrorPass {
             grade = program("final"), lens = program("lens"), settle = program("settle"), gloss = program("gloss"),
             softFog = soften(0), softClouds = soften(1), softGloss = soften(2);
     private static final ShaderProgram[] ALL = {distance, gi, blur, fog, clouds, light, composite, down, up, exposure, grade, lens, settle, gloss, softFog, softClouds, softGloss};
-    private static final int BLOOM = 6, UNITS = 20, LIGHTS = 4;
+    private static final int BLOOM = 6, UNITS = 21, LIGHTS = 4;
 
-    /** Units that hold 3D textures, the others hold flat ones. */
-    private static final int VOLUMES = 1 << 2 | 1 << 3 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 13;
+    /** Units that hold 3D textures and arrays, the others hold flat ones. */
+    private static final int VOLUMES = 1 << 2 | 1 << 3 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 13 | 1 << 14, ARRAYS = 1 << 15 | 1 << 20;
+
+    private static int shape(int unit) {
+        return (VOLUMES >> unit & 1) != 0 ? GL12.GL_TEXTURE_3D : (ARRAYS >> unit & 1) != 0 ? GL30.GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
+    }
+
+    private static int bound(int unit) {
+        int s = shape(unit);
+        return glGetInteger(s == GL_TEXTURE_2D ? GL_TEXTURE_BINDING_2D : s == GL12.GL_TEXTURE_3D ? GL12.GL_TEXTURE_BINDING_3D : GL30.GL_TEXTURE_BINDING_2D_ARRAY);
+    }
 
     private static final IntBuffer viewport = BufferUtils.createIntBuffer(16);
     private static final FloatBuffer floats = BufferUtils.createFloatBuffer(16);
     private static final ByteBuffer lightPixels = BufferUtils.createByteBuffer(256 * 4);
     private static final LightVolume volume = new LightVolume();
+    private static final ReliefTextures reliefs = new ReliefTextures();
 
     private static boolean registered, loaded, valid, inWorld, fresh = true;
     private static int lightMap;
@@ -172,6 +182,7 @@ public final class HorrorPass {
 
     private static void vanillaLight(float r, float g, float b, float dull) {
         lightPixels.clear();
+        float own = dull > 0 ? lampLevel * lampLevel * 225 : 0;        // a lamp in the hand lights the hand and itself
         for (int i = 0; i < 256; i++) {
             int c = lightColors[i];
             if (dull > 0 && i % 16 >= 14) { // a held torch glows
@@ -179,8 +190,8 @@ public final class HorrorPass {
                 continue;
             }
             float cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, l = cr * .3f + cg * .59f + cb * .11f;
-            lightPixels.put((byte) (int) ((cr + (l - cr) * dull) * r)).put((byte) (int) ((cg + (l - cg) * dull) * g))
-                    .put((byte) (int) ((cb + (l - cb) * dull) * b)).put((byte) 255);
+            lightPixels.put((byte) (int) Math.max((cr + (l - cr) * dull) * r, own)).put((byte) (int) Math.max((cg + (l - cg) * dull) * g, own * .90f))
+                    .put((byte) (int) Math.max((cb + (l - cb) * dull) * b, own * .78f)).put((byte) 255);
         }
         uploadLight();
     }
@@ -218,15 +229,14 @@ public final class HorrorPass {
         int w = viewport.get(2), h = viewport.get(3);
         int program = glGetInteger(GL20.GL_CURRENT_PROGRAM), target = glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         int pbo = glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING), active = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int[] samplers = new int[UNITS], flat = new int[UNITS], solid = new int[UNITS];
+        int[] samplers = new int[UNITS], textures = new int[UNITS];
         glPushAttrib(GL_TEXTURE_BIT | GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_VIEWPORT_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
         try {
             for (int i = 0; i < UNITS; i++) {
                 GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
                 samplers[i] = glGetInteger(GL33.GL_SAMPLER_BINDING);
                 // Every question to the driver makes it wait: only what this pipeline changes is asked for.
-                if ((VOLUMES >> i & 1) != 0) solid[i] = glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
-                else flat[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
+                textures[i] = bound(i);
                 if (samplers[i] != 0) GL33.glBindSampler(i, 0);
             }
             GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
@@ -247,8 +257,7 @@ public final class HorrorPass {
             glPopAttrib();
             for (int i = 0; i < UNITS; i++) {
                 GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
-                if ((VOLUMES >> i & 1) != 0) glBindTexture(GL12.GL_TEXTURE_3D, solid[i]);
-                else glBindTexture(GL_TEXTURE_2D, flat[i]);
+                glBindTexture(shape(i), textures[i]);
                 if (samplers[i] != 0 || i < 2) GL33.glBindSampler(i, samplers[i]);
             }
             GL13.glActiveTexture(active);
@@ -659,6 +668,7 @@ public final class HorrorPass {
         inputs(light, "gi", giMap[now]);
         input(light, "clouds", 5, cloudMap[now].id);
         light.set4f("look", cfg.detail, cfg.blood, cfg.dirt, cfg.damp);
+        relief(mc);
         quad();
         if (cfg.reflections > .01f) {
             use(gloss, f, glossTrace);
@@ -724,6 +734,34 @@ public final class HorrorPass {
         prevProj = f.proj;
         prevView = f.view;
         fresh = false;
+    }
+
+    private static java.lang.reflect.Field damaged;
+
+    /** The Gothic texture pack: see relief.glsl. */
+    private static void relief(Minecraft mc) {
+        var pack = com.electrifiedded.archaiclib.haev.client.config.TexturePacks.gothic;
+        boolean on = reliefs.bind(GL13.GL_TEXTURE15, GL13.GL_TEXTURE20);
+        light.set1i("stuff", 14);
+        light.set1i("paints", 15);
+        light.set1i("reliefs", 20);
+        light.set3f("carved", on ? 1 : 0, pack.relief, pack.shadows ? 1 : 0);
+        if (!on) return;
+        volume.bindStuff(GL13.GL_TEXTURE14);
+        double x = Math.floor(camX), y = Math.floor(camY), z = Math.floor(camZ);
+        light.set3f("eyeBlock", (float) (x - Math.floor(x / 4096) * 4096), (float) y, (float) (z - Math.floor(z / 4096) * 4096));
+        light.set3f("eyeIn", (float) (camX - x), (float) (camY - y), (float) (camZ - z));
+        int n = 0;
+        try {
+            if (damaged == null) damaged = net.minecraftforge.fml.common.ObfuscationReflectionHelper.findField(net.minecraft.client.renderer.RenderGlobal.class, "field_72738_E");
+            for (Object o : ((java.util.Map<?, ?>) damaged.get(mc.renderGlobal)).values()) {
+                BlockPos p = ((net.minecraft.client.renderer.DestroyBlockProgress) o).getPosition();
+                if (n < 4) light.set3f("cracked[" + n++ + "]", (float) (p.getX() - x), (float) (p.getY() - y), (float) (p.getZ() - z));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            n = 0;                                                      // no cracks on these blocks then
+        }
+        while (n < 4) light.set3f("cracked[" + n++ + "]", 1.0e6f, 0, 0);
     }
 
     private static void clearHistory() {
@@ -869,6 +907,7 @@ public final class HorrorPass {
         loaded = valid = inWorld = false;
         deleteTargets();
         volume.delete();
+        reliefs.delete();
         if (noise != 0) glDeleteTextures(noise);
         noise = 0;
         prevProj = prevView = null;

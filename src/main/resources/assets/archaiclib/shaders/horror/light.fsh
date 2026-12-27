@@ -1,6 +1,7 @@
 #version 330 compatibility
 #include "horror/common.glsl"
 uniform sampler2D gi, gi1, gi2, gi3, clouds;
+#include "horror/relief.glsl"
 uniform vec4 look;                // surface detail, blood, dirt, damp
 
 float ggx(vec3 n, vec3 v, vec3 l, float rough) {
@@ -58,6 +59,8 @@ void main() {
     vec3 v = viewPos(uv, depth), delta = toWorld(v), p = eye + delta;
     float dist = length(v);
     bool leafy; vec4 nw = surfaceAt(uv, v, delta, leafy);
+    Relief m = reliefAt(ray, delta, dist, nw.xyz, beyond ? 0. : inVolume(p));
+    if (m.on) { nw = vec4(m.face, 1.); leafy = false; }
     vec3 n = nw.xyz;
 
     // The world was drawn with a half-bright light map; only glowing things go above one half.
@@ -76,6 +79,9 @@ void main() {
         }
     }
     float baked = abs(n.y) > .9 ? (n.y > 0. ? 1. : .5) : abs(n.x) > .9 ? .6 : abs(n.z) > .9 ? .8 : .85;
+    // Torches of the Gothic pack: drawn with nearly full light and right beside their own flame, yet wood and iron.
+    bool holder = carved.x > .5 && inside > .5 && !m.on && isLampOnly(codeAt(ivec3(floor(p - n * .02))));
+    if (holder) paint = min(src * 1.2, vec3(1.));
     vec3 albedo = pow(paint / mix(1., baked, .75 * nw.w), vec3(2.2));
     // Vanilla rain is painted bright blue over the frame.
     albedo = mix(albedo, vec3(gray(albedo)) * 1.4, weather.x * smoothstep(.10, .30, paint.b - max(paint.r, paint.g)));
@@ -88,9 +94,16 @@ void main() {
     albedo = mix(albedo, albedo * vec3(.62, .40, .38), red * look.y);
     albedo = min(albedo * .82, vec3(.75));
 
+    if (m.on) {     // The same picture again, looked into instead of looked at.
+        green = red = glow = 0.;
+        float drawn = gray(albedo);
+        albedo = min(m.color * .92, vec3(.75));
+        if (m.broken) albedo *= mix(.22, 1., smoothstep(.25, .75, drawn / max(gray(albedo), .004)));
+    }
+
     // Pores and grooves from the texture itself.
-    float near = leafy ? 0. : (1. - smoothstep(5., 22., dist)) * look.x * nw.w;
-    vec3 bumped = n;
+    float near = leafy || m.on ? 0. : (1. - smoothstep(5., 22., dist)) * look.x * nw.w;
+    vec3 bumped = m.on ? m.n : n;
     if (near > .01) {
         float k = 1.25;
         float hx = gray(textureLod(scene, uv + vec2(pixel.x * k, 0.), 0.).rgb) - gray(textureLod(scene, uv - vec2(pixel.x * k, 0.), 0.).rgb);
@@ -137,6 +150,7 @@ void main() {
         }
         g /= total; sunVis /= total; lampLight /= total; way /= total;
     }
+    if (holder) lampLight = limited(lampLight, .8);
     float ao = g.x, open = l.x * l.x;
 
     // Damp walls, soaked ground and puddles.
@@ -146,7 +160,8 @@ void main() {
     float pool = textureLod(noise3, vec3(p.xz / 13., .53), 0.).r * .6 + textureLod(noise3, vec3(p.xz / 4.7, .11), 0.).r * .4;
     float puddle = flat1 * smoothstep(.60 - .20 * weather.y * exposed, .70 - .16 * weather.y * exposed, pool) * clamp(look.w * .9 * look.z + weather.y * exposed, 0., 1.);    // dry weather has puddles only with dirt
     float rough = mix(mix(.86, .46, soak), .07, puddle);
-    albedo *= 1. - .42 * max(soak, puddle);
+    if (m.on) rough = mix(mix(m.rough, m.rough * .72, soak), .07, puddle);
+    albedo *= 1. - .42 * max(soak, puddle) * (m.on ? 1. - m.metal : 1.);
     bumped = normalize(mix(bumped, n, puddle));
     // Polished stone, ice and metal blocks.
     float polished = step(.95, kind) * step(kind, .97) * inside, metal = step(.91, kind) * step(kind, .93) * inside;
@@ -166,6 +181,7 @@ void main() {
     vec3 vis = sunVis * mix(smoothstep(.12, .6, l.x), smoothstep(.02, .22, l.x), inside);
     if (gray(vis) > .001) {
         vis *= cloudShade(p);
+        if (m.on) vis *= reliefLight(m, sun);
         float thin = leafy ? .8 : max(green * (1. - .35 * nw.w), 1. - nw.w);
         float wrap = mix(max(dot(bumped, sun), 0.), .42 + .3 * max(dot(bumped, sun), 0.), thin);
         light += sunColor * vis * wrap;
@@ -177,6 +193,11 @@ void main() {
         float len = length(way);
         vec3 dir = len > 1.e-5 ? way / len : n;
         float relief = clamp((.25 + .85 * max(dot(bumped, dir), 0.)) / (.25 + .85 * max(dot(n, dir), 0.)), .35, 1.9);
+        if (m.on) {     // carved deep enough for real light and shade, a part of the light comes from all around
+            float sure = clamp(len / max(gray(lampLight), 1.e-5) * 1.6, 0., 1.);
+            relief = mix(1., clamp(max(dot(bumped, dir), 0.) / max(dot(n, dir), .25), 0., 2.2) * reliefLight(m, dir), .86 * sure);
+            lampLight *= mix(1., min(relief, 1.), .5);
+        }
         light += lampLight * mix(1., relief, nw.w);
         // Dull surfaces have one broad gleam, smooth ones a highlight for every lamp.
         float each = inside * step(.5, lampCount) * (1. - smoothstep(.60, .68, rough));
@@ -201,14 +222,20 @@ void main() {
         float d2 = dot(from, from); vec3 dir = from * inversesqrt(d2);
         vec3 e = lamp.rgb * lamp.w * 5.5 / (1.4 + d2 * .62);
         e *= 1. - smoothstep(10., 24., dist);
+        if (m.on) e *= reliefLight(m, dir);
         light += e * mix(max(dot(bumped, dir), 0.), .6, 1. - nw.w);
         shine += e * ggx(bumped, eyeDir, dir, max(rough, .2));
+    }
+    if (m.on) {     // iron mirrors in its own colour and has hardly any other
+        shine *= mix(vec3(1.), m.color * 22. + 1., m.metal);
+        albedo *= 1. - .35 * m.metal;
     }
     // Occlusion bites hardest where there is no direct light.
     vec3 bounce = mix(vec3(ao), vec3(1.), albedo * .45);
     vec3 col = albedo * light * mix(bounce, vec3(1.), gray(vis) * .45) + shine * mix(.35, 1., ao);
     vec3 self = pow(src, vec3(2.2)) * 3.6;
     col = mix(col, self, glow);
+    if (m.on) col = mix(col, m.color * (2.2 + 2.6 * m.color.g) * flicker, m.glow);
     // Water beyond the light volume has no surface to reflect with: give it the colour of the mirrored sky.
     float lake = smoothstep(.16, .30, paint.b - max(paint.r, paint.g) + .10 * smoothstep(160., 260., dist)) * (1. - inVolume(p)) * (1. - glow);
     col = mix(col, horizon * .38 + sunColor * .01, lake * hasSky);

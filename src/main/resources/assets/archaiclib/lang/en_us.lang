@@ -169,6 +169,11 @@ death.attack.archaiclib.ozone=%1$s breathed too much ozone
 # Config screen
 archaiclib.config=HaEv UtilAPI settings
 archaiclib.worldShaders=World Shaders
+archaiclib.texturePacks=Texture Packs
+archaiclib.gothic=Gothic
+archaiclib.gothic.enabled=Enable Gothic (1024x)
+archaiclib.gothic.relief=Depth of the relief (with the Horror shader)
+archaiclib.gothic.shadows=Shadows inside the relief (with the Horror shader)
 archaiclib.horror=Horror
 archaiclib.horror.enabled=Enable Horror
 archaiclib.horror.quality=Quality (0-2)

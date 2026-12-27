@@ -7,6 +7,7 @@
   "client": [
     "MinecraftMixin",
     "HygEntityRendererMixin",
+    "GothicFlameMixin",
     "HorrorRendererMixin",
     "HorrorSkyMixin",
     "SoundWavMixin",

@@ -168,6 +168,11 @@ death.attack.archaiclib.ozone=%1$s надышался озоном
 # Config screen
 archaiclib.config=Настройки HaEv UtilAPI
 archaiclib.worldShaders=Шейдеры мира
+archaiclib.texturePacks=Текстурпаки
+archaiclib.gothic=Готика
+archaiclib.gothic.enabled=Включить готику (1024x)
+archaiclib.gothic.relief=Глубина рельефа (с шейдером Horror)
+archaiclib.gothic.shadows=Тени внутри рельефа (с шейдером Horror)
 archaiclib.horror=Horror
 archaiclib.horror.enabled=Включить Horror
 archaiclib.horror.quality=Качество (0-2)

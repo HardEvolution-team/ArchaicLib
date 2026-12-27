@@ -56,7 +56,8 @@ final class LightVolume implements IWorldEventListener {
     /** Check sum of what the textures hold for every slot. */
     private final long[] sums = new long[SLOTS];
     private final java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-    private int texture, tints, skips, refresh, waterSections;
+    private final ByteBuffer stuffs = BufferUtils.createByteBuffer(4096);
+    private int texture, tints, skips, stuff, refresh, waterSections;
 
     LightVolume() {
         order = new int[SLOTS][];
@@ -82,6 +83,11 @@ final class LightVolume implements IWorldEventListener {
     void bindSkips(int unit) {
         GL13.glActiveTexture(unit);
         glBindTexture(GL12.GL_TEXTURE_3D, skips);
+    }
+
+    void bindStuff(int unit) {
+        GL13.glActiveTexture(unit);
+        glBindTexture(GL12.GL_TEXTURE_3D, stuff);
     }
 
     private static final int CASTER = 1, WET = 2, GLASS = 4;
@@ -167,19 +173,14 @@ final class LightVolume implements IWorldEventListener {
         while (empty.hasRemaining()) empty.put((byte) 0).put(FULL_LIGHT).put((byte) 0).put((byte) 0);
         empty.flip();
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL_RGBA8, 256, 128, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, empty);
-        tints = glGenTextures();
-        glBindTexture(GL12.GL_TEXTURE_3D, tints);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        tints = exact();
         while (empty.hasRemaining()) empty.putInt(0);
         empty.flip();
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL_RGBA8, 256, 128, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, empty);
-        skips = glGenTextures();
-        glBindTexture(GL12.GL_TEXTURE_3D, skips);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        stuff = exact();
+        empty.clear().limit(256 * 128 * 256);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8UI, 256, 128, 256, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, empty);
+        skips = exact();
         empty.clear();
         while (empty.position() < 256 * 128 * 256) empty.put(NOTHING);
         empty.flip();
@@ -189,11 +190,24 @@ final class LightVolume implements IWorldEventListener {
         Arrays.fill(sums, 0);
     }
 
+    /** A new texture of whole numbers, bound. */
+    private static int exact() {
+        int id = glGenTextures();
+        glBindTexture(GL12.GL_TEXTURE_3D, id);
+        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        return id;
+    }
+
     private static byte root(float c) { return (byte) (int) (Math.sqrt(Math.max(0, Math.min(1, c))) * 255 + .5); }
 
     private void fill(int slot, int ax, int ay, int az) {
         cells.clear();
         colors.clear();
+        stuffs.clear();
+        while (stuffs.hasRemaining()) stuffs.putLong(0);
+        stuffs.flip();
         int shining = 0;
         Arrays.fill(kinds, (byte) 0);
         boolean sky = world.provider.hasSkyLight(), wet = false, glass = false;
@@ -228,6 +242,7 @@ final class LightVolume implements IWorldEventListener {
                     a = (byte) (p.level * 17);
                 }
                 int kind = p.kind;
+                if (p.stuff != 0) stuffs.put(z << 8 | y << 4 | x, p.stuff);
                 wet |= kind == BlockPaint.WATER;
                 glass |= kind == BlockPaint.GLASS;
                 kinds[z << 8 | y << 4 | x] = (byte) (kind == 0 ? 0 : kind == BlockPaint.WATER ? WET : kind == BlockPaint.GLASS ? CASTER | GLASS : CASTER);
@@ -250,7 +265,7 @@ final class LightVolume implements IWorldEventListener {
         water[slot] = wet || glass;
         cells.flip();
         colors.flip();
-        long sum = sum(cells) << 32 | sum(colors);
+        long sum = (sum(cells) << 32 | sum(colors)) + sum(stuffs) * 0x9E3779B97F4A7C15L;
         if (sum == sums[slot]) return;
         sums[slot] = sum;
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
@@ -262,6 +277,9 @@ final class LightVolume implements IWorldEventListener {
         glBindTexture(GL12.GL_TEXTURE_3D, skips);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
                 16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, jumps);
+        glBindTexture(GL12.GL_TEXTURE_3D, stuff);
+        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
+                16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, stuffs);
         glBindTexture(GL12.GL_TEXTURE_3D, texture);
     }
 
@@ -341,7 +359,8 @@ final class LightVolume implements IWorldEventListener {
         if (texture != 0) glDeleteTextures(texture);
         if (tints != 0) glDeleteTextures(tints);
         if (skips != 0) glDeleteTextures(skips);
-        texture = tints = skips = 0;
+        if (stuff != 0) glDeleteTextures(stuff);
+        texture = tints = skips = stuff = 0;
         grid.delete();
         paint.clear();
         Arrays.fill(lamps, null);
