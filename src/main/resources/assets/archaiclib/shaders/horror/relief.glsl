@@ -5,26 +5,14 @@ uniform vec3 eyeBlock, eyeIn;               // whole and broken part of eye: pos
 uniform vec3 carved;                        // 1 if the pack is on, depth, shadows
 uniform vec3 cracked[4];                    // blocks that are being broken
 
-// Depth in blocks, the same as DEPTH in tools/gothic/gothic.py.
-const float DEEP[10] = float[10](.040, .075, .045, .045, .060, .060, .10, .09, .13, .13);
+uniform sampler2D kinds;                    // ReliefTextures.face: four texels for every side of a kind of block
+uniform vec3 meadow;                        // colour of grass where the eye is
 
-struct Relief { bool on, broken; vec3 face, across, down, color, n; vec2 uv; float layer, depth, under, lod, rough, metal, glow; };
-
-int layerOf(uint code, vec3 n) {
-    bool side = abs(n.y) < .5;
-    if (code <= 2u) return 0;
-    if (code <= 6u) return code == 6u || abs(code == 3u ? n.y : code == 4u ? n.x : n.z) < .5 ? 1 : 2;
-    if (code == 7u) return n.y > .5 ? 3 : n.y < -.5 ? 0 : n.x + n.z < 0. ? 5 : 4;
-    if (!side) return 7;
-    uint way = (code - 8u) & 3u;
-    vec3 front = way == 0u ? vec3(0., 0., -1.) : way == 1u ? vec3(0., 0., 1.) : way == 2u ? vec3(-1., 0., 0.) : vec3(1., 0., 0.);
-    return dot(front, n) < .5 ? 6 : code >= 12u ? 9 : 8;
-}
-bool endless(float layer) { return layer < 1.5; }
+struct Relief { bool on, broken, endless; vec3 face, across, down, color, n; vec2 uv; float layer, depth, under, lod, rough, metal, glow; };
 
 // How far below the face the surface lies, 0..1.
 float under(Relief r, vec2 t) {
-    if (!endless(r.layer)) { vec2 b = floor(r.uv); t = clamp(t, b + .001, b + .999); }
+    if (!r.endless) { vec2 b = floor(r.uv); t = clamp(t, b + .001, b + .999); }
     return 1. - textureLod(paints, vec3(t, r.layer), r.lod).a;
 }
 
@@ -43,24 +31,29 @@ Relief reliefAt(vec3 ray, vec3 delta, float dist, vec3 seen, float inside) {
     }
     vec3 n = axis * (1. - 2. * step(0., ray));
     float off = dot(f, axis);
-    ivec3 cell = ivec3(eyeBlock) + ivec3(floor(q - n * .25));
+    ivec3 cell = ivec3(eyeBlock) + ivec3(floor(q - n * .1));
     uint code = texelFetch(stuff, cell & MASK, 0).r;
-    if (code == 0u || off > slack && (code != 2u || abs(off - .5) > slack)) return r;
+    if (code == 0u) return r;
+    ivec2 row = ivec2((n.y != 0. ? n.y < 0. ? 0 : 1 : n.z != 0. ? n.z < 0. ? 2 : 3 : n.x < 0. ? 4 : 5) * 4, int(code));
+    vec4 kind = texelFetch(kinds, row, 0);
+    int flags = int(kind.z + .5);
+    // A plane inside the block: slabs, stairs, doors, tilled soil.
+    bool within = (flags & 2) != 0 && abs(off - kind.w) <= slack;
+    if (kind.x < .5 || kind.y <= 0. || off > slack && !within) return r;
     if (isSolid(codeAt(cell + ivec3(n))) && off <= slack) return r;
 
     r.on = true;
     r.face = n;
-    r.layer = float(layerOf(code, n));
-    r.across = abs(n.y) > .5 ? vec3(1., 0., 0.) : vec3(n.z, 0., -n.x);
-    r.down = abs(n.y) > .5 ? vec3(0., 0., n.y) : vec3(0., -1., 0.);
-    if ((code == 4u || code == 5u) && r.layer == 1.) {      // lying logs
-        r.down = code == 4u ? vec3(1., 0., 0.) : vec3(0., 0., 1.);
-        r.across = cross(n, r.down);
-    }
+    r.layer = kind.x - 1.;
+    r.endless = (flags & 1) != 0;
+    vec3 across = abs(n.y) > .5 ? vec3(1., 0., 0.) : vec3(n.z, 0., -n.x), down = abs(n.y) > .5 ? vec3(0., 0., n.y) : vec3(0., -1., 0.);
+    vec4 lies = texelFetch(kinds, row + ivec2(1, 0), 0);        // turned and mirrored as in the model
+    r.across = across * lies.x + down * lies.y;
+    r.down = across * lies.z + down * lies.w;
     for (int i = 0; i < 4; i++) if (all(lessThan(abs(cracked[i] - vec3(cell - ivec3(eyeBlock))), vec3(.5)))) r.broken = true;
 
     // The place on the plane of the face itself, without the steps of the depth buffer, and its change to the next pixel.
-    float plane = floor(dot(q, n) * 2. + .5) * .5 - dot(eyeIn, n), facing = min(dot(ray, n), -.001);
+    float plane = (within ? floor(dot(q, n) * 16. + .5) / 16. : floor(dot(q, n) + .5)) - dot(eyeIn, n), facing = min(dot(ray, n), -.001);
     vec3 at = eyeIn + ray * (plane / facing);
     r.uv = vec2(dot(at, r.across), dot(at, r.down));
     vec3 rx = rayAt(uv + vec2(pixel.x, 0.)), ry = rayAt(uv + vec2(0., pixel.y));
@@ -69,7 +62,7 @@ Relief reliefAt(vec3 ray, vec3 delta, float dist, vec3 seen, float inside) {
     r.lod = max(log2(1024. * min(length(dx), length(dy)) + 1.e-6), 0.);
 
     // Into the relief until the ray is below the surface.
-    r.depth = DEEP[int(r.layer)] * carved.y * (1. - smoothstep(22., 40., dist));
+    r.depth = kind.y * carved.y * (1. - smoothstep(22., 40., dist));
     r.under = 0.;
     vec2 t = r.uv;
     if (r.depth > .001) {
@@ -88,7 +81,7 @@ Relief reliefAt(vec3 ray, vec3 delta, float dist, vec3 seen, float inside) {
         r.under = z;
         t = r.uv + slide * z;
     }
-    if (!endless(r.layer)) t = clamp(t, floor(r.uv) + .001, floor(r.uv) + .999);
+    if (!r.endless) t = clamp(t, floor(r.uv) + .001, floor(r.uv) + .999);
     vec4 b = textureGrad(reliefs, vec3(t, r.layer), dx, dy);
     r.color = textureGrad(paints, vec3(t, r.layer), dx, dy).rgb;
     vec2 k = (b.xy * 2. - 1.) * min(carved.y, 1.3);
@@ -96,9 +89,12 @@ Relief reliefAt(vec3 ray, vec3 delta, float dist, vec3 seen, float inside) {
     r.rough = b.z;
     r.glow = smoothstep(.70, .92, b.a);
     r.metal = smoothstep(.15, .42, b.a) * (1. - r.glow);
+    vec3 tint = texelFetch(kinds, row + ivec2(3, 0), 0).rgb;
+    if ((flags & 4) != 0) { tint *= meadow; r.metal = 0.; }
+    r.color *= mix(texelFetch(kinds, row + ivec2(2, 0), 0).rgb, tint, smoothstep(.05, .25, b.a) * (1. - r.glow));
     vec2 cell2 = floor(r.uv);
     r.uv = t;
-    if (!endless(r.layer)) r.uv = clamp(t, cell2 + .002, cell2 + .998);
+    if (!r.endless) r.uv = clamp(t, cell2 + .002, cell2 + .998);
     return r;
 }
 

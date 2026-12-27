@@ -7,6 +7,31 @@ uniform float reflections;
 
 #include "horror/reflect.glsl"
 
+// Church windows of the Gothic pack, see relief.glsl.
+uniform usampler3D stuff;
+uniform sampler2DArray paints, reliefs;
+uniform sampler2D kinds;
+uniform float windows;
+uniform vec3 eyeBlock, eyeIn;
+
+// Colour of the picture where the ray meets the glass, a = how much of it is lead. n becomes the normal of the relief.
+vec4 leaded(vec3 ray, float t, inout vec3 n) {
+    vec3 q = eyeIn + ray * t;
+    ivec3 cell = ivec3(eyeBlock) + ivec3(floor(q - n * .1));
+    int code = int(texelFetch(stuff, cell & MASK, 0).r);
+    ivec2 row = ivec2((abs(n.y) > .5 ? n.y < 0. ? 0 : 1 : abs(n.z) > .5 ? n.z < 0. ? 2 : 3 : n.x < 0. ? 4 : 5) * 4, code);
+    vec4 kind = texelFetch(kinds, row, 0);
+    if (code == 0 || kind.x < .5) return vec4(-1.);
+    vec3 across = abs(n.y) > .5 ? vec3(1., 0., 0.) : vec3(n.z, 0., -n.x), down = abs(n.y) > .5 ? vec3(0., 0., n.y) : vec3(0., -1., 0.);
+    vec4 lies = texelFetch(kinds, row + ivec2(1, 0), 0);
+    vec3 a = across * lies.x + down * lies.y, d = across * lies.z + down * lies.w;
+    float lod = max(log2(1024. * t * length(rayAt(uv + vec2(0., pixel.y)) - ray) / sqrt(max(-dot(ray, n), .05))), 0.);
+    vec3 at = vec3(dot(q, a), dot(q, d), kind.x - 1.);
+    vec4 b = textureLod(reliefs, at, max(lod - 1., 0.));
+    n = normalize(n + (a * (b.x * 2. - 1.) + d * (b.y * 2. - 1.)) * .4);
+    return vec4(textureLod(paints, at, lod).rgb, smoothstep(.72, .90, b.a));
+}
+
 vec3 waves(vec3 p, float calm) {
     vec2 a = p.xz * .11 + time * vec2(.021, .013), b = p.xz * .37 - time * vec2(.03, .047);
     vec2 e = vec2(.012, 0.);
@@ -80,20 +105,6 @@ void main() {
             col = mix(col, image, much);
         }
     }
-    if (pane > 0.) {
-        vec3 d = ray * pane, p = eye + d + gn * .04;
-        vec2 l = lightAt(p + gn * .5);
-        if (!sky) col *= mix(vec3(1.), tint, .45);
-        // Coloured glass is lit from inside by whatever shines on it, from either side.
-        float dye = 1. - min(tint.r, min(tint.g, tint.b));
-        vec3 body = skyAmbient * l.x * l.x * hasSky * .5 + blockGlow(p + gn * .5, l.y) * .35;
-        if (hasSky > .5 && sun.y > .01 && l.x > .1) body += sunColor * (.25 + .5 * pow(max(dot(ray, sun), 0.), 6.))
-                * traceLight(p + (vec3(rnd, hash12(gl_FragCoord.xy), hash12(gl_FragCoord.yx)) - .5) * .1, sun, 1.e9, 32);
-        col += tint * body * dye * .10;
-        float fres = .04 + .96 * pow(1. - max(dot(-ray, gn), 0.), 5.);
-        col = mix(col, reflected(toView(d), ray, gn, l.x, rnd), fres * reflections);
-        col += sunColor * pow(max(dot(gn, normalize(sun - ray)), 0.), 1200.) * 3. * l.x * step(.001, sun.y);
-    }
     // Depth aware upscale of the fog.
     vec2 size = vec2(textureSize(fogMap, 0)), f = uv * size - .5, b0 = (floor(f) + .5) / size; f = fract(f);
     vec4 fog = vec4(0.); float total = 0., dref = min(dist, 200.);
@@ -105,6 +116,38 @@ void main() {
         fog += textureLod(fogMap, at, 0.) * w; total += w;
     }
     fog /= total;
+    if (pane > 0.) {
+        // The fog behind the glass is seen through it, only the rest lies before it.
+        float near = pow(max(fog.a, 1.e-3), clamp(pane / dref, 0., 1.));
+        vec3 before = fog.rgb * (1. - near) / max(1. - fog.a, 1.e-3), behind = (fog.rgb - before) / near;
+        behind = max(behind, vec3(0.));
+        fog.a = max(fog.a, 1.e-3) / near;
+        vec3 flat_n = gn;
+        vec4 lead = windows > .5 ? leaded(ray, pane, gn) : vec4(-1.);
+        vec3 d = ray * pane, p = eye + d + flat_n * .04;
+        vec2 l = lightAt(p + flat_n * .5);
+        float strong = lead.a >= 0. ? .85 : .45;
+        if (sky) behind *= tint * mix(vec3(1.), tint, .5); else col *= mix(vec3(1.), tint, strong);
+        if (!sky) behind *= mix(vec3(1.), tint, strong);
+        col = col * fog.a + behind;
+        fog = vec4(before, near);
+        // Coloured glass is lit from inside by whatever shines on it, from either side.
+        float dye = 1. - min(tint.r, min(tint.g, tint.b));
+        vec3 body = skyAmbient * l.x * l.x * hasSky * .5 + blockGlow(p + flat_n * .5, l.y) * .35;
+        // Every piece of glass has its own density.
+        if (lead.a >= 0.) col *= clamp(gray(lead.rgb) * 7., .45, 1.5);
+        if (hasSky > .5 && sun.y > .01 && l.x > .1) body += sunColor * (.25 + .5 * pow(max(dot(ray, sun), 0.), 6.))
+                * traceLight(p + (vec3(rnd, hash12(gl_FragCoord.xy), hash12(gl_FragCoord.yx)) - .5) * .1, sun, 1.e9, 32);
+        col += tint * body * dye * .10;
+        float fres = .04 + .96 * pow(1. - max(dot(-ray, gn), 0.), 5.);
+        col = mix(col, reflected(toView(d), ray, gn, l.x, rnd), fres * reflections);
+        if (lead.a > 0.) {
+            vec3 light = skyAmbient * l.x * l.x * hasSky + blockGlow(p + flat_n * .5, l.y);
+            if (hasSky > .5 && dot(flat_n, sun) > 0. && l.x > .1) light += sunColor * max(dot(gn, sun), 0.) * traceLight(p + flat_n * .02, sun, 1.e9, 32);
+            col = mix(col, lead.rgb * light, lead.a);
+        }
+        col += sunColor * pow(max(dot(flat_n, normalize(sun - ray)), 0.), 1200.) * 3. * l.x * step(.001, sun.y);
+    }
     col = col * fog.a + fog.rgb;
     result = vec4(max(min(col, vec3(60.)), vec3(0.)), 1.);
     if (any(isnan(result))) result = vec4(0., 0., 0., 1.);

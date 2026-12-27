@@ -8,6 +8,7 @@
     "MinecraftMixin",
     "HygEntityRendererMixin",
     "GothicFlameMixin",
+    "GothicPackOrderMixin",
     "HorrorRendererMixin",
     "HorrorSkyMixin",
     "SoundWavMixin",

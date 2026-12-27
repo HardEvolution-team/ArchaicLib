@@ -12,8 +12,12 @@ public class TexturePacks {
 
     public static class Gothic {
         @Config.LangKey("archaiclib.gothic.enabled")
-        @Config.Comment("1024x1024 pictures of oak logs and planks, furnaces, crafting tables and torches. Switching it reloads all textures")
+        @Config.Comment("Gothic pictures for the blocks of the game and of many mods, above all other resource packs. Switching it loads textures and models again")
         public boolean enabled = false;
+
+        @Config.LangKey("archaiclib.gothic.resolution")
+        @Config.Comment("Size of the pictures in the block atlas. The Horror shader always draws them with 1024. X1024 needs a lot of memory")
+        public Resolution resolution = Resolution.X512;
 
         @Config.LangKey("archaiclib.gothic.relief")
         @Config.Comment("Depth of the relief under the Horror shader, 0 = flat")
@@ -23,5 +27,13 @@ public class TexturePacks {
         @Config.LangKey("archaiclib.gothic.shadows")
         @Config.Comment("The relief casts shadows on itself under the Horror shader")
         public boolean shadows = true;
+    }
+
+    public enum Resolution {
+        X256(256), X512(512), X1024(1024);
+
+        public final int side;
+
+        Resolution(int side) { this.side = side; }
     }
 }

@@ -58,7 +58,7 @@ public final class HorrorPass {
             grade = program("final"), lens = program("lens"), settle = program("settle"), gloss = program("gloss"),
             softFog = soften(0), softClouds = soften(1), softGloss = soften(2);
     private static final ShaderProgram[] ALL = {distance, gi, blur, fog, clouds, light, composite, down, up, exposure, grade, lens, settle, gloss, softFog, softClouds, softGloss};
-    private static final int BLOOM = 6, UNITS = 21, LIGHTS = 4;
+    private static final int BLOOM = 6, UNITS = 22, LIGHTS = 4;
 
     /** Units that hold 3D textures and arrays, the others hold flat ones. */
     private static final int VOLUMES = 1 << 2 | 1 << 3 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 13 | 1 << 14, ARRAYS = 1 << 15 | 1 << 20;
@@ -683,6 +683,13 @@ public final class HorrorPass {
         input(composite, "lit", 4, lit.id);
         input(composite, "fogMap", 5, fogMap[now].id);
         composite.set1f("reflections", cfg.reflections);
+        composite.set1i("stuff", 14);                                   // still bound from relief()
+        composite.set1i("paints", 15);
+        composite.set1i("reliefs", 20);
+        composite.set1i("kinds", 21);
+        composite.set1f("windows", churchWindows ? 1 : 0);
+        composite.set3f("eyeBlock", (float) (Math.floor(camX) - Math.floor(Math.floor(camX) / 4096) * 4096), (float) Math.floor(camY), (float) (Math.floor(camZ) - Math.floor(Math.floor(camZ) / 4096) * 4096));
+        composite.set3f("eyeIn", (float) (camX - Math.floor(camX)), (float) (camY - Math.floor(camY)), (float) (camZ - Math.floor(camZ)));
         input(composite, "mask", 0, giMap[now][0].id);
         quad();
 
@@ -737,17 +744,27 @@ public final class HorrorPass {
     }
 
     private static java.lang.reflect.Field damaged;
+    private static final float[] meadow = new float[3];
+    private static boolean churchWindows;
 
     /** The Gothic texture pack: see relief.glsl. */
     private static void relief(Minecraft mc) {
         var pack = com.electrifiedded.archaiclib.haev.client.config.TexturePacks.gothic;
-        boolean on = reliefs.bind(GL13.GL_TEXTURE15, GL13.GL_TEXTURE20);
+        boolean on = reliefs.bind(GL13.GL_TEXTURE15, GL13.GL_TEXTURE20, GL13.GL_TEXTURE21);
         light.set1i("stuff", 14);
         light.set1i("paints", 15);
         light.set1i("reliefs", 20);
+        light.set1i("kinds", 21);
+        churchWindows = on;
         light.set3f("carved", on ? 1 : 0, pack.relief, pack.shadows ? 1 : 0);
         if (!on) return;
         volume.bindStuff(GL13.GL_TEXTURE14);
+        int grass = net.minecraft.world.biome.BiomeColorHelper.getGrassColorAtPos(mc.world, new BlockPos(camX, camY, camZ));
+        for (int i = 0; i < 3; i++) {                                   // slowly, so that borders of biomes do not flash
+            float c = (float) Math.pow((grass >> 16 - i * 8 & 255) / 255f, 2.2);
+            meadow[i] += (c - meadow[i]) * (meadow[i] == 0 ? 1 : .03f);
+        }
+        light.set3f("meadow", meadow[0], meadow[1], meadow[2]);
         double x = Math.floor(camX), y = Math.floor(camY), z = Math.floor(camZ);
         light.set3f("eyeBlock", (float) (x - Math.floor(x / 4096) * 4096), (float) y, (float) (z - Math.floor(z / 4096) * 4096));
         light.set3f("eyeIn", (float) (camX - x), (float) (camY - y), (float) (camZ - z));

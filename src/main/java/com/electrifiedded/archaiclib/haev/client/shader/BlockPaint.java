@@ -202,6 +202,7 @@ final class BlockPaint {
     private int[] pixels(IBlockState state) {
         TextureAtlasSprite sprite = Minecraft.getMinecraft().getBlockRendererDispatcher().getBlockModelShapes().getTexture(state);
         if (sprite == null || sprite.getIconName().equals("missingno")) return null;
+        if (sprite instanceof com.electrifiedded.archaiclib.haev.client.config.GothicSprite g) return g.small();
         return pixels.computeIfAbsent(sprite.getIconName(), n -> {
             ResourceLocation at = new ResourceLocation(n);
             try (InputStream in = Minecraft.getMinecraft().getResourceManager()

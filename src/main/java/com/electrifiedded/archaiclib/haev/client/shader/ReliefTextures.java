@@ -1,15 +1,13 @@
 package com.electrifiedded.archaiclib.haev.client.shader;
 
+import com.electrifiedded.archaiclib.client.texture.Dxt5;
 import com.electrifiedded.archaiclib.haev.HaevModule;
 import com.electrifiedded.archaiclib.haev.client.config.GothicPack;
-import net.minecraft.block.BlockFurnace;
-import net.minecraft.block.BlockLog;
-import net.minecraft.block.BlockOldLog;
-import net.minecraft.block.BlockPlanks;
-import net.minecraft.block.BlockWoodSlab;
-import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.init.Blocks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.IBakedModel;
+import net.minecraft.util.EnumFacing;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -18,72 +16,168 @@ import org.lwjgl.opengl.GL30;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.IntStream;
 
 import static org.lwjgl.opengl.GL11.*;
 
 /**
  * Pictures of the Gothic pack with their relief, for {@code horror/relief.glsl}: two texture arrays, colour + height
- * and normal + roughness + metal. They are decoded beside the game and used once they are there.
+ * (DXT5) and normal + roughness + metal, half as large. They are made beside the game, go to the graphics card a few a
+ * frame and are used once all are there. A third texture tells what every side of a block shows: it is read from the
+ * block's model, so blocks of any mod work.
  */
 final class ReliefTextures {
-    /** Layers, in the order relief.glsl knows them by. */
-    private static final String[] LAYERS = {"planks_oak", "log_oak", "log_oak_top", "crafting_table_top", "crafting_table_side", "crafting_table_front",
-            "furnace_side", "furnace_top", "furnace_front_off", "furnace_front_on"};
-    private static final int LEVEL = GothicPack.SIZE * GothicPack.SIZE * 4;
+    private static final int HALF = GothicPack.SIZE / 2, A_FRAME = 3, FACE = 4, ROW = 6 * FACE, S3TC_SRGB_DXT5 = 0x8C4F;
 
-    private static boolean[] ours;
-    private CompletableFuture<ByteBuffer[]> loading;
-    private int paints, reliefs;
+    /** Rows of the table that are taken, by their content. Number 0 = nothing of ours. */
+    private static final Map<List<Float>, Integer> KINDS = new HashMap<>();
+    private static final FloatBuffer TABLE = BufferUtils.createFloatBuffer(256 * ROW * 4);
+    private static final Map<String, Integer> LAYERS = new HashMap<>();
+    private static boolean known, changed;
 
-    /** Forgets which pictures are ours, after the resources have changed. */
-    static void reset() { ours = null; }
+    private record Layer(int number, ByteBuffer paint, ByteBuffer relief) {}
 
-    /**
-     * What the cell of a block is made of, 0 = nothing of ours. 1 planks, 2 slabs and stairs of planks, 3-5 log along y, x, z,
-     * 6 log with bark all around, 7 crafting table, 8-11 furnace looking north, south, west, east, 12-15 the same burning.
-     */
+    private List<CompletableFuture<Layer>> loading;
+    private boolean ready, failed;
+    private int paints, reliefs, table;
+
+    /** Forgets what the blocks look like, after the resources have changed. */
+    static void reset() {
+        KINDS.clear();
+        LAYERS.clear();
+        known = false;
+    }
+
+    private static void layers() {
+        if (known) return;
+        known = changed = true;
+        for (int i = 0; i < TABLE.capacity(); i++) TABLE.put(i, 0);
+        for (GothicPack.Picture p : GothicPack.reliefs()) LAYERS.put(p.name(), LAYERS.size());
+    }
+
+    /** Number of the row in the table that describes this block, 0 = it shows nothing of ours. */
     static byte code(IBlockState state) {
         if (!GothicPack.active()) return 0;
-        Block b = state.getBlock();
-        if (b == Blocks.PLANKS) return state.getValue(BlockPlanks.VARIANT) == BlockPlanks.EnumType.OAK && ours(0, 0) ? (byte) 1 : 0;
-        if (b == Blocks.OAK_STAIRS) return (byte) (ours(0, 0) ? 2 : 0);
-        if (b == Blocks.WOODEN_SLAB || b == Blocks.DOUBLE_WOODEN_SLAB)
-            return state.getValue(BlockWoodSlab.VARIANT) == BlockPlanks.EnumType.OAK && ours(0, 0) ? (byte) 2 : 0;
-        if (b == Blocks.LOG) {
-            if (state.getValue(BlockOldLog.VARIANT) != BlockPlanks.EnumType.OAK || !ours(1, 2)) return 0;
-            BlockLog.EnumAxis a = state.getValue(BlockLog.LOG_AXIS);
-            return (byte) (a == BlockLog.EnumAxis.Y ? 3 : a == BlockLog.EnumAxis.X ? 4 : a == BlockLog.EnumAxis.Z ? 5 : 6);
+        layers();
+        IBakedModel model = Minecraft.getMinecraft().getBlockRendererDispatcher().getModelForState(state);
+        float[] row = new float[ROW * 4];
+        boolean any = false;
+        List<BakedQuad> loose = model.getQuads(state, null, 0);
+        for (EnumFacing side : EnumFacing.VALUES) {
+            float best = 0, within = 0;
+            float[] face = null;
+            for (List<BakedQuad> quads : Arrays.asList(model.getQuads(state, side, 0), loose)) for (BakedQuad q : quads) {
+                float[] f = q.getFace() == side ? face(q, side) : null;
+                if (f != null && f[3] > .01f) within = f[3];
+                if (f != null && f[16] > best + .001f) {
+                    best = f[16];
+                    face = f;
+                }
+            }
+            if (face == null) continue;
+            if (within > 0 && face[3] < .01f) {                         // stairs: one plane at the border, one inside
+                face[2] += 2;
+                face[3] = within;
+            }
+            System.arraycopy(face, 0, row, side.getIndex() * FACE * 4, FACE * 4);
+            any = true;
         }
-        if (b == Blocks.CRAFTING_TABLE) return (byte) (ours(3, 5) && ours(0, 0) ? 7 : 0);
-        if (b == Blocks.FURNACE || b == Blocks.LIT_FURNACE)
-            return (byte) (ours(6, 9) ? (b == Blocks.FURNACE ? 6 : 10) + state.getValue(BlockFurnace.FACING).getIndex() : 0);
-        return 0;
+        if (!any) return 0;
+        List<Float> key = new ArrayList<>(row.length);
+        for (float v : row) key.add(v);
+        Integer code = KINDS.get(key);
+        if (code == null) {
+            if (KINDS.size() >= 255) return 0;
+            KINDS.put(key, code = KINDS.size() + 1);
+            for (int i = 0; i < row.length; i++) TABLE.put(code * ROW * 4 + i, row[i]);
+            changed = true;
+        }
+        return code.byteValue();
     }
 
-    private static boolean ours(int from, int to) {
-        if (ours == null) {
-            ours = new boolean[LAYERS.length];
-            for (int i = 0; i < ours.length; i++) ours[i] = GothicPack.shows(LAYERS[i]);
+    /**
+     * Four texels of the table: layer + 1, depth, flags (1 endless, 2 not at the border of the block, 4 colour of the biome),
+     * place of the plane inside the block; how the picture lies on the face; both colours. Then the area. Null if the quad
+     * shows no picture of ours or stretches it.
+     */
+    private static float[] face(BakedQuad quad, EnumFacing side) {
+        if (quad.getSprite() == null) return null;
+        GothicPack.Texture t = GothicPack.texture(quad.getSprite().getIconName());
+        Integer layer = t == null || t.mode() == 2 ? null : LAYERS.get(t.picture().name());
+        if (layer == null) return null;
+        int[] v = quad.getVertexData();
+        int stride = v.length / 4, uv = quad.getFormat().getUvOffsetById(0) / 4;
+        int nx = side.getXOffset(), ny = side.getYOffset(), nz = side.getZOffset();
+        float[] s = new float[4], d = new float[4], a = new float[4], b = new float[4];
+        float plane = 0;
+        for (int i = 0; i < 4; i++) {
+            float x = Float.intBitsToFloat(v[i * stride]), y = Float.intBitsToFloat(v[i * stride + 1]), z = Float.intBitsToFloat(v[i * stride + 2]);
+            float at = x * Math.abs(nx) + y * Math.abs(ny) + z * Math.abs(nz);
+            if (i > 0 && Math.abs(at - plane) > .001f) return null;     // slanted
+            plane = at;
+            // The same axes as in relief.glsl: across and down.
+            s[i] = ny != 0 ? x : nz * x - nx * z;
+            d[i] = ny != 0 ? ny * z : -y;
+            a[i] = quad.getSprite().getUnInterpolatedU(Float.intBitsToFloat(v[i * stride + uv])) / 16;
+            b[i] = quad.getSprite().getUnInterpolatedV(Float.intBitsToFloat(v[i * stride + uv + 1])) / 16;
         }
-        for (int i = from; i <= to; i++) if (!ours[i]) return false;
-        return true;
+        float s1 = s[1] - s[0], d1 = d[1] - d[0], s2 = s[3] - s[0], d2 = d[3] - d[0], det = s1 * d2 - s2 * d1;
+        if (Math.abs(det) < 1e-4f) return null;
+        float[] m = {((a[1] - a[0]) * d2 - (a[3] - a[0]) * d1) / det, ((a[3] - a[0]) * s1 - (a[1] - a[0]) * s2) / det,
+                ((b[1] - b[0]) * d2 - (b[3] - b[0]) * d1) / det, ((b[3] - b[0]) * s1 - (b[1] - b[0]) * s2) / det};
+        for (int i = 0; i < 4; i++) {
+            float whole = Math.round(m[i]);
+            if (Math.abs(m[i] - whole) > .08f) return null;
+            m[i] = whole;
+        }
+        if (Math.abs(m[0] * m[3] - m[1] * m[2]) != 1) return null;
+        float du = a[0] - m[0] * s[0] - m[1] * d[0], dv = b[0] - m[2] * s[0] - m[3] * d[0];
+        if (Math.abs(du - Math.round(du)) > .03f || Math.abs(dv - Math.round(dv)) > .03f) return null;   // moved
+        float off = Math.abs(plane - Math.round(plane));
+        if (Math.abs(off * 16 - Math.round(off * 16)) > .05f) return null;
+        boolean inside = off > .01f;
+        float[] out = new float[17];
+        out[0] = layer + 1;
+        out[1] = t.picture().depth();
+        out[2] = (t.picture().endless() ? 1 : 0) + (inside ? 2 : 0) + (t.biome() ? 4 : 0);
+        out[3] = off;
+        System.arraycopy(m, 0, out, 4, 4);
+        for (int i = 0; i < 3; i++) {
+            out[8 + i] = (float) Math.pow(t.plain()[i], 2.2);
+            out[12 + i] = (float) Math.pow(t.biome() ? 1.45f : t.tinted()[i], 2.2);
+        }
+        out[16] = Math.abs(det);
+        return out;
     }
 
-    /** Binds both arrays; false while there is nothing to show. The caller has unbound the unpack buffer. */
-    boolean bind(int paintUnit, int reliefUnit) {
-        if (!GothicPack.active()) return false;
-        if (loading == null) loading = CompletableFuture.supplyAsync(ReliefTextures::decode);
-        if (!loading.isDone()) return false;
-        if (paints == 0) {
-            ByteBuffer[] data = loading.join();
-            if (data == null) return false;
-            GL13.glActiveTexture(paintUnit);
-            paints = upload(data[0], GL21.GL_SRGB8_ALPHA8);
-            GL13.glActiveTexture(reliefUnit);
-            reliefs = upload(data[1], GL_RGBA8);
-            loading = CompletableFuture.completedFuture(null);          // lets go of the pixels
+    /** Binds the textures; false while there is nothing to show. The caller has unbound the unpack buffer. */
+    boolean bind(int paintUnit, int reliefUnit, int tableUnit) {
+        if (!GothicPack.active() || failed) return false;
+        layers();
+        if (LAYERS.isEmpty()) return false;
+        if (loading == null && !ready) {
+            loading = new ArrayList<>();
+            LAYERS.forEach((name, number) -> loading.add(CompletableFuture.supplyAsync(() -> decode(name, number), GothicPack.workers())));
+        }
+        if (!ready && !load(paintUnit, reliefUnit)) return false;
+        GL13.glActiveTexture(tableUnit);
+        if (table == 0) {
+            table = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, table);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            changed = true;
+        } else glBindTexture(GL_TEXTURE_2D, table);
+        if (changed) {
+            TABLE.clear();
+            glTexImage2D(GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, ROW, 256, 0, GL_RGBA, GL_FLOAT, TABLE);
+            changed = false;
         }
         GL13.glActiveTexture(paintUnit);
         glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, paints);
@@ -92,32 +186,71 @@ final class ReliefTextures {
         return true;
     }
 
-    private static ByteBuffer[] decode() {
+    /** Takes a few finished layers; true when it was the last of them. */
+    private boolean load(int paintUnit, int reliefUnit) {
+        int target = GL30.GL_TEXTURE_2D_ARRAY;
         try {
-            ByteBuffer color = BufferUtils.createByteBuffer(LEVEL * LAYERS.length), relief = BufferUtils.createByteBuffer(LEVEL * LAYERS.length);
-            IntStream.range(0, LAYERS.length).parallel().forEach(layer -> {
-                try {
-                    int[] c = GothicPack.pixels(LAYERS[layer], 'c'), n = GothicPack.pixels(LAYERS[layer], 'n'), m = GothicPack.pixels(LAYERS[layer], 'm');
-                    int at = layer * LEVEL;
-                    for (int i = 0; i < c.length; i++, at += 4) {
-                        float hollow = .45f + .55f * (m[i] & 255) / 255f;     // sRGB values, so this bites harder than it looks
-                        if ((n[i] & 255) > 200) hollow = 1;
-                        color.put(at, (byte) ((c[i] >> 16 & 255) * hollow)).put(at + 1, (byte) ((c[i] >> 8 & 255) * hollow))
-                                .put(at + 2, (byte) ((c[i] & 255) * hollow)).put(at + 3, (byte) (m[i] >> 16));
-                        relief.put(at, (byte) (n[i] >> 16)).put(at + 1, (byte) (n[i] >> 8)).put(at + 2, (byte) (m[i] >> 8)).put(at + 3, (byte) n[i]);
-                    }
-                } catch (IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+            if (paints == 0) {
+                GL13.glActiveTexture(paintUnit);
+                paints = array();
+                int level = 0;
+                for (int s = GothicPack.SIZE; s > 0; s >>= 1, level++)
+                    GL13.glCompressedTexImage3D(target, level, S3TC_SRGB_DXT5, s, s, LAYERS.size(), 0, Dxt5.size(s, s) * LAYERS.size(), 0L);
+                GL13.glActiveTexture(reliefUnit);
+                reliefs = array();
+                GL12.glTexImage3D(target, 0, GL_RGBA8, HALF, HALF, LAYERS.size(), 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            }
+            int n = 0;
+            for (var it = loading.iterator(); it.hasNext() && n < A_FRAME; ) {
+                CompletableFuture<Layer> f = it.next();
+                if (!f.isDone()) continue;
+                Layer l = f.join();
+                it.remove();
+                n++;
+                GL13.glActiveTexture(paintUnit);
+                glBindTexture(target, paints);
+                int at = 0, level = 0;
+                for (int s = GothicPack.SIZE; s > 0; s >>= 1, level++) {
+                    int size = Dxt5.size(s, s);
+                    l.paint.limit(at + size).position(at);
+                    GL13.glCompressedTexSubImage3D(target, level, 0, 0, l.number, s, s, 1, S3TC_SRGB_DXT5, l.paint);
+                    at += size;
                 }
-            });
-            return new ByteBuffer[]{color, relief};
+                GL13.glActiveTexture(reliefUnit);
+                glBindTexture(target, reliefs);
+                GL12.glTexSubImage3D(target, 0, 0, 0, l.number, HALF, HALF, 1, GL_RGBA, GL_UNSIGNED_BYTE, l.relief);
+            }
+            if (!loading.isEmpty()) return false;
+            GL13.glActiveTexture(reliefUnit);
+            glBindTexture(target, reliefs);
+            GL30.glGenerateMipmap(target);
+            loading = null;
+            return ready = true;
         } catch (RuntimeException e) {
             HaevModule.LOGGER.error("[Shaders] relief of the Gothic pack cannot be read", e);
-            return null;
+            failed = true;
+            return false;
         }
     }
 
-    private static int upload(ByteBuffer data, int format) {
+    private static Layer decode(String name, int number) {
+        try {
+            int[] c = GothicPack.resize(GothicPack.pixels(name, 'c'), GothicPack.SIZE), n = GothicPack.pixels(name, 'n'), m = GothicPack.pixels(name, 'm');
+            int[] high = GothicPack.resize(m, GothicPack.SIZE);
+            for (int i = 0; i < c.length; i++) c[i] = c[i] & 0xFFFFFF | (high[i] >> 16 & 255) << 24;
+            ByteBuffer paint = BufferUtils.createByteBuffer(Dxt5.sizeWithMips(GothicPack.SIZE)), relief = BufferUtils.createByteBuffer(HALF * HALF * 4);
+            Dxt5.encodeWithMips(c, GothicPack.SIZE, paint);
+            boolean window = GothicPack.window(name);                   // how dense it is instead of metal
+            for (int i = 0; i < n.length; i++) relief.put((byte) (n[i] >> 16)).put((byte) (n[i] >> 8)).put((byte) n[i]).put((byte) (window ? m[i] : m[i] >> 8));
+            paint.flip();
+            relief.flip();
+            return new Layer(number, paint, relief);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static int array() {
         int id = glGenTextures(), target = GL30.GL_TEXTURE_2D_ARRAY;
         glBindTexture(target, id);
         glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -125,16 +258,17 @@ final class ReliefTextures {
         glTexParameteri(target, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(target, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameterf(target, 0x84FE, 8);                             // anisotropic filtering
-        GL12.glTexImage3D(target, 0, format, GothicPack.SIZE, GothicPack.SIZE, LAYERS.length, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-        GL30.glGenerateMipmap(target);
         return id;
     }
 
     void delete() {
         if (paints != 0) glDeleteTextures(paints);
         if (reliefs != 0) glDeleteTextures(reliefs);
-        paints = reliefs = 0;
+        if (table != 0) glDeleteTextures(table);
+        paints = reliefs = table = 0;
+        if (loading != null) for (CompletableFuture<Layer> f : loading) f.cancel(false);
         loading = null;
+        ready = failed = false;
         reset();
     }
 }

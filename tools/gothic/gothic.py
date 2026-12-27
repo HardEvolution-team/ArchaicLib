@@ -1,5 +1,6 @@
 """Paints the Gothic texture pack: python gothic.py [names...]  -> assets/archaiclib/gothic/<name>_{c,n,m}.jpg
-c = colour without light, n = normal x, normal y (down), metal (.5) or glow (1), m = height, roughness, occlusion."""
+c = colour with the shade of its hollows, 1024; n = normal x, normal y (down), roughness, 512;
+m = height, metal (.5), glow (1) or tinted part (.3), alpha, 512. Afterwards run pack.py: it writes which block gets which picture."""
 import os, sys
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np
@@ -9,7 +10,10 @@ from scipy.spatial import cKDTree
 
 ImageFile.MAXBLOCK = 1 << 24
 S = 1024
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __name__ == "__main__": sys.modules["gothic"] = sys.modules["__main__"]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/main/resources/assets/archaiclib/gothic")
+MEANS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "means")
 Y, X = np.mgrid[0:S, 0:S].astype(np.float32) + .5
 KX, KY = np.meshgrid(np.fft.rfftfreq(S, 1 / S), np.fft.fftfreq(S, 1 / S))
 
@@ -133,7 +137,7 @@ def stone(seed, tone=1.):
     vein = (1 - ss(0, .035, abs(noise(seed + 3, 5, 5, 2.6)))) * ss(.3, 1.3, noise(seed + 4, 5, 5, 4))
     pit = ss(1.5, 2.6, noise(seed + 5, 90, 90, 3, 20))
     h = .05 * fine + .10 * np.minimum(chip, .4) + .05 * big - .34 * pit - .45 * vein
-    c = mix(rgb(104, 103, 106), rgb(126, 119, 108), ss(-1.2, 1.4, big)) * tone
+    c = mix(rgb(107, 105, 104), rgb(122, 117, 109), ss(-1.2, 1.4, big)) * tone
     c = c * (1 + .075 * fine + .07 * chip)[..., None]
     c = mix(c, rgb(40, 38, 38), np.clip(pit * .6 + vein * .7, 0, 1))
     lichen = ss(1.15, 1.9, noise(seed + 6, 22, 22, 2.4)) * ss(0, 1, noise(seed + 7, 4, 4, 4))
@@ -550,32 +554,53 @@ ALL = {
     "crafting_table_front": lambda: table_front(Mat()), "torch_on": lambda: torch(Mat()), "gothic_iron": lambda: iron_plate(Mat()),
 }
 ENDLESS = {"log_oak", "planks_oak", "gothic_iron", "torch_on"}
-# Depth of the whole relief in blocks: DEEP in shaders/horror/relief.glsl has to be the same.
+# Nothing but fine grain: half the size is enough for the colour.
+SOFT = set("sand snow grass grass_side mycelium path dirt coarse podzol wool endstone sponge netherrack farmland soulsand clay plaster hay_side hay_top".split())
+# Depth of the whole relief in blocks.
 DEPTH = {"log_oak": .075, "log_oak_top": .045, "planks_oak": .040, "furnace_side": .10, "furnace_top": .09, "furnace_front_off": .13,
          "furnace_front_on": .13, "crafting_table_top": .045, "crafting_table_side": .06, "crafting_table_front": .06, "torch_on": .03, "gothic_iron": .02}
 
 
 def finish(name, m):
-    wrap = "wrap" if name in ENDLESS else "nearest"
+    depth, endless = depth_of(name)
+    wrap = "wrap" if endless else "nearest"
     g = lambda a, s: nd.gaussian_filter(a, s, mode=wrap)
     lo, hi = np.percentile(m.h, .15), np.percentile(m.h, 99.9)
-    h = np.clip((m.h - lo) / (hi - lo), 0, 1)
-    px = h * DEPTH[name] * S                                           # height in pixels: normals match the real depth
+    h = np.clip((m.h - lo) / max(hi - lo, 1e-6), 0, 1)
+    px = h * (depth or .03) * S                                        # height in pixels: normals match the real depth
     grad = lambda ax: (np.roll(px, -1, ax) - np.roll(px, 1, ax)) / 2 if wrap == "wrap" else np.gradient(px, axis=ax)
     dx, dy = grad(1), grad(0)
     q = 1 / np.sqrt(dx * dx + dy * dy + 1)
     ao = np.ones((S, S), np.float32)
     for s, k in ((3, .10), (9, .055), (26, .028), (60, .013)):         # hollows of every size
         ao *= 1 / (1 + k * np.maximum(g(px, s) - px, 0))
-    c = np.clip(m.c, 0, 1) ** 1.0
-    save = lambda suffix, *ch: Image.fromarray((np.clip(np.stack(ch, -1), 0, 1) * 255 + .5).astype(np.uint8)).save(
-        os.path.join(OUT, f"{name}_{suffix}.jpg"), quality=93 if suffix == "c" else 94, subsampling=0, optimize=True)
-    save("c", c[..., 0], c[..., 1], c[..., 2])
-    save("n", .5 - dx * q * .5, .5 - dy * q * .5, np.clip(m.m, 0, 1))
-    save("m", h, np.clip(m.r, 0, 1), ao)
+    metal = np.clip(m.m, 0, 1)
+    ao = mix(ao, 1., ss(.7, .85, metal))
+    c = np.clip(m.c, 0, 1) * (.45 + .55 * ao)[..., None]
+    half = lambda a: np.clip(a, 0, 1).reshape(S // 2, 2, S // 2, 2).mean((1, 3))
+    def save(suffix, img, q, sub):
+        Image.fromarray((img * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f"{name}_{suffix}.jpg"), quality=q, subsampling=sub, optimize=True, progressive=True)
+    if depth == 0 or name in SOFT: c = np.clip(c, 0, 1).reshape(S // 2, 2, S // 2, 2, 3).mean((1, 3))
+    save("c", c, 74 if len(c) < S else 62, 2)
+    save("n", np.stack([half(.5 - dx * q * .5), half(.5 - dy * q * .5), half(m.r)], -1), 58, 0)
+    save("m", np.stack([half(h), half(metal), half(getattr(m, "a", np.ones((S, S), np.float32)))], -1), 72, 0)
+    np.save(os.path.join(MEANS, name), means(c, metal))
 
 
-def flame(frames=16, n=512):
+def means(c, metal):
+    """Average colour of the plain and of the tinted part, sRGB: pack.py turns wanted colours into factors with them."""
+    k = ss(.05, .25, metal); lin = c ** 2.2
+    f = lambda w: ((lin * w[..., None]).sum((0, 1)) / max(w.sum(), 1)) ** (1 / 2.2)
+    return np.stack([f(1 - k), f(k), [k.mean()] * 3])
+
+
+def depth_of(name):
+    if name in DEPTH: return DEPTH[name], name in ENDLESS
+    from blocks import MORE
+    return MORE[name][1], bool(MORE[name][2])
+
+
+def flame(frames=16, n=256):
     """Strip of frames, light on black: the alpha is made from the brightness when it is loaded."""
     rng = np.random.default_rng(7)
     def field(fx, fy, ft, p):
@@ -603,12 +628,19 @@ def flame(frames=16, n=512):
 
 def work(name):
     if name == "flame": flame()
-    else: finish(name, ALL[name]())
+    elif name in ALL: finish(name, ALL[name]())
+    else:
+        from blocks import MORE
+        finish(name, MORE[name][0](Mat()))
     return name
 
 
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
-    from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(8) as pool:
-        for n in pool.map(work, sys.argv[1:] or [*ALL, "flame"]): print(n)
+    from blocks import MORE
+    os.makedirs(OUT, exist_ok=True); os.makedirs(MEANS, exist_ok=True)
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 6))) as pool:
+        jobs = {pool.submit(work, n): n for n in sys.argv[1:] or [*ALL, "flame", *MORE]}
+        for j in as_completed(jobs):
+            try: print(j.result(), flush=True)
+            except Exception as e: print("FAILED", jobs[j], repr(e), flush=True)

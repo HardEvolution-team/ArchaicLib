@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.67.13 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.47.67.14 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.67.13`:
+`major.backport.port.haev`, for example `3.47.67.14`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,21 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.47.67.14
+
+Gothic texture pack:
+
+- 98 pictures for more than 550 textures instead of 11: stone, ores, earth, sand, wood, wool, concrete, glazed and stained glass, doors, books, pumpkins, machines of stone, the Nether and the End.
+- Mods too: ores, blocks of metal and gems, stones, planks and casings of Thermal, IC2, Mekanism, Galacticraft, Forestry, Quark, Applied Energistics 2, Ender IO, Draconic Evolution, Avaritia and others, in their own colours.
+- Relief under the Horror shader for all of them. It is read from the model of the block, so slabs, stairs, doors, turned logs and blocks of mods have it as well.
+- Lighter: one picture takes a seventh of the space in the jar and a quarter of the video memory.
+- Faster: pictures are made on several threads while the game goes on, without PNG files in between. Switching the pack loads only textures and models again.
+- Church windows: stained glass has lead between its pieces under the Horror shader too, and the sky behind it keeps the colour of the glass instead of fading into fog.
+- The pack stands above the player's resource packs.
+- New setting: size of the pictures without the Horror shader (256, 512, 1024).
+
+For developers: `client.texture.Dxt5`, a quick DXT5 packer with mipmaps.
 
 ### 3.47.67.13
 
