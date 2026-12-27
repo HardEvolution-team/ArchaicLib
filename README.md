@@ -1,60 +1,49 @@
 # ArchaicLib
 
-Shared compatibility library for ported old-version Minecraft mods. It brings legacy Minecraft APIs (1.7.10 and 1.8.9 style) to Minecraft 1.12.2 running on Cleanroom Loader.
+Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-Version: 1.4.0 · Minecraft: 1.12.2 · Loader: Cleanroom only
+**Version:** 3.47.67.10 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
-ArchaicLib is a library, not a standalone mod. Ported mods depend on it so they can keep using the APIs they were written against, instead of being rewritten for 1.12.2 each time.
-
-It is also a coremod: it ships an access transformer and a loading plugin, and it applies a Mixin to `Minecraft`.
+ArchaicLib is a library. Ported mods depend on it, so shared code lives in one place instead of being rewritten in every port. It is also a coremod: it ships an access transformer, a loading plugin and Mixins.
 
 ## What it provides
 
-**1.7.10 compatibility (`v1710/api`, `v1710/client`)**
-- `ArchaicBlock`, `ArchaicItem`: base classes with the legacy block/item behaviour.
-- `IArchaicRenderBlock`, `ArchaicRenderPart`: custom block rendering with multiple render parts.
-- `IItemRenderer`, `ArchaicMinecraftForgeClient`: legacy item renderer hooks.
-- `IIcon`, `IIconRegister`, `ArchaicIcon`: legacy icon registration.
-- `ArchaicChannel`, `AbstractPacket`: legacy network packet channel.
-- `LegacyEntityMover`: legacy entity movement helper.
-- `ArchaicTEISR`, `ArchaicBakedModel`, `ArchaicModelLoader`: item/tile-entity rendering and model loading for legacy models.
+| Part | Packages | Contents |
+|---|---|---|
+| Old-version API | `v1710`, `v189`, `legacy` | 1.7.10 blocks, items, renderers, icons, packets, world calls, world generation, structures, crafting, sounds, entities; 1.8.9 JSON models |
+| Original-mod assets | `original` | Ports of All-Rights-Reserved mods read textures, sounds and data from the player's own copy of the original; missing files are downloaded and checked by SHA-256 |
+| Modern backports | `modern` | GeckoLib-format geo engine, procedural crawlers, horror AI, 1.20 blocks/items/recipes/loot/structures, kinetics, rails, contraptions, fluids, logistics |
+| HaEv utilities | `haev`, `hyg` | GUI and multiblock frameworks, pipes, energy engine, explosions, climate, shaders, grass. See [HAEV.md](HAEV.md) |
+| Shared helpers | `ai`, `world`, `structure`, `client`, `jei`, `crafting` | Path finding that digs and builds, huge explosions, deferred world generation, blueprints, JEI/HEI pages |
 
-**1.8.9 compatibility (`v189`)**
-- `LegacyModelConverter189`: converts 1.8.9-format JSON models into the 1.12.2 format.
-- `LegacyModelResourcePack189`: resource pack wrapper that applies the conversion.
-- `LegacyModelHooks189`: hooks that connect the converter to model loading.
+## Version numbers
 
-**Legacy runtime helpers (`legacy/`)**
-- `entity/`: extended entity properties, a legacy `DataWatcher`, legacy entity list, inventory, and throwable base class.
-- `registry/`: `LegacyGameRegistry` for registering blocks, items, item models and entities with the old-style calls, plus `LegacyRecipes`.
-- `sound/`: `LegacySounds` for legacy sound registration.
-- `client/`: `LegacyTessellator`, `LegacySmartItemModel`, `LegacyModelRegistrar`.
+`major.backport.port.haev`, for example `3.47.67.10`:
 
-**Original-mod assets (`original/`, new in 1.4.0)**
-- `OriginalModAssets.require(portModId, originalModId, displayName, url, domains...)`: lets a port that contains no third-party assets (for example a clean reimplementation of an All-Rights-Reserved mod) read textures and models from the player's own copy of the original mod.
-- The player puts the original jar into `<game folder>/archaic_originals/` (not `mods/`); it is scanned at construction time and exposed as a resource pack with case-insensitive lookup. Nothing is extracted or copied.
-- If the jar is missing, a one-time screen on the main menu shows the download link and the exact folder.
+- **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
+- **backport** – modern-version backports (`modern` package);
+- **port** – old-version ports (`legacy`, `v1710`, `v189`);
+- **haev** – shaders, grass, explosions, utilities.
 
-**Digging NPCs (`world/`, new in 1.9.0)**
-- `DigSafety`: liquids next to a block about to be mined, lava/fire/magma around an entity, safe standing spots (solid floor, head room, no lava within a block), `quench` (lava source to obsidian, flowing lava to cobblestone, with fizz), falling-block check, and `canHarvest` (does this tool get drops from this block, like a player). Works with Forge fluid blocks too.
-
-**Core**
-- `ModMixinConfigPlugin`: controls which Mixins are applied.
-- `mixin/MinecraftMixin`: client-side Mixin into `Minecraft`.
-- `proxy/`: client and common proxies.
-- `ExampleLoadingPlugin`: coremod entry point, referenced from `gradle.properties`.
+Before 3.x: `2.X.Y` (X – backports, Y – old ports, then `2.X.Y.haev` numbering in 2.27.x), and `1.x` before that.
 
 ## Requirements
 
 - Minecraft 1.12.2
 - Cleanroom Loader
-- Java 25 (the Mixin config uses `JAVA_25` compatibility)
+- Java 25
 
 ## Using it from another mod
 
-Add ArchaicLib as a dependency in your mod's build, and list the ArchaicLib version your mod was built against. Mods that depend on ArchaicLib need it installed at runtime.
+Add ArchaicLib as a dependency in your build and declare it in the mod:
+
+```java
+@Mod(modid = "yourmod", dependencies = "required-after:archaiclib")
+```
+
+The library must also be installed at runtime.
 
 ## Building
 
@@ -62,18 +51,765 @@ Add ArchaicLib as a dependency in your mod's build, and list the ArchaicLib vers
 ./gradlew build
 ```
 
-Run the client or server through the Gradle run tasks. Use `genSources` if you need vanilla sources.
-
-## Status
-
-- Builds and runs as a library. Used by ported mods in this workspace.
-- `ExampleMod` and the `java-templates` `Reference` class are leftovers from the Cleanroom template and are not part of the library API.
-
 ## License
 
-Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v1.1. See [LICENSE.ru.md](LICENSE.ru.md) (prevailing) / [LICENSE.en.md](LICENSE.en.md).
+Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v1.1. See [LICENSE.ru.md](LICENSE.ru.md) (prevailing) / [LICENSE.en.md](LICENSE.en.md). Kinetics rules derived from Create's MIT code keep their notice in `META-INF/licenses`.
 
 ## Links
 
+- [CurseForge](https://www.curseforge.com/projects/1792300)
+- [Releases](https://github.com/HardEvolution-team/ArchaicLib/releases)
 - Discord: https://discord.gg/h8Se4W3BFa
 - Author: electrifiedded
+
+## Version history
+
+### 3.47.67.10
+#### Added
+- `modern.map.MapMarks`: marks with a picture and a name on filled maps, like banners of newer versions.
+- `CartLinks.share`: two carts that carry the same blocks.
+- `Schematic`: files of newer Minecraft versions are translated (`NEWER` for data of tiles); `MIRRORS` for data that point somewhere.
+- `MoveRules.Turned`: a tile that keeps directions or places and turns them itself. `Placing.way`. `RailTarget.mirror`.
+
+### 3.46.67.10
+#### Added
+- `modern.rail`: rails with bends, their graph, signals, points on rails, things that ride them.
+- `modern.build`: schematics, what they cost, printing them block by block, brushes, mirrors.
+- `modern.display`: sources, targets and split-flap text. `modern.advance.Awards`: advancements from code. `modern.cart`: carts linked to each other.
+- `modern.logistics`: stock of many inventories, addresses. `modern.gui`: panels and menus with ghost slots.
+- `StateMappers`: state mappers given in preInit no longer overwrite each other. `SoundScapes`, `PotionMixing`, `PortalProbe`, `HandSenders`.
+- `ModernAssetFixer`: pictures of the stonecutter, smooth stone and concrete powder.
+#### Changed
+- `ItemCost`: a block without an item of its own costs what it drops.
+#### Fixed
+- `ModernObjLoader` drew helper shapes that stand before the first material.
+- Motion of a contraption is known to all its parts, not only to active ones.
+- A sound registered twice returns the first one.
+
+### 3.45.67.10
+#### Added
+- `modern.contraption`: pieces of the world that move: assembling, entity, collision with turned boxes, rendering, storage, parts that work while they move.
+- `BlockDressed` and `DressedModel`: a small block that takes the looks of a full one.
+- `PartialModel.turn`: the same model moved by a matrix. `ItemModelParts`: several added parts, another model outside of slots (`inHand`).
+- `ModernAssetFixer`: vanilla rails, piston and copper pictures; armor trims are taken out of item models.
+#### Changed
+- `ModernBlock.isSideSolid` follows the face shape of blocks that are no full cube.
+#### Fixed
+- Super glue and collisions no longer call client-only vanilla methods on a server.
+
+### 3.44.67.10
+#### Added
+- `modern.recipe.Assembly` and `AssemblyItem`: recipes of several machine steps (`ModernRecipes.sequences`); machines find the steps with `find` like their own recipes.
+- `ModernRecipes.tag`: items for a modern tag without an ore dictionary name; `Processing.roll(ItemStack, Random)` for results that depend on the item.
+- `modern.machine.FakeHand`: a machine that uses and hits as a player would, keeps the drops and shows no screens.
+- `ArchaicJei.GridCategory.from(Block)`: icon of a block that has no item yet in preInit.
+- `Carried.stay`: an item on a line waits for something that takes it.
+
+### 3.43.67.10
+#### Added
+- `modern.recipe.ItemGrid`: items in a grid of any size that machines hand on to each other.
+- `ModernRecipes.grid`: shaped recipes of any size that belong to a machine.
+- `TileKinetic.ownCapacity`: generators whose strength changes.
+
+### 3.42.67.10
+#### Added
+- `modern.block`: `ModernLadder`, `ModernSeat` (with `EntitySeat`), `ModernSlidingDoor` (drawn by `SlidingDoorRenderer`).
+- `modern.world.LayeredDeposits`: deposits out of layers of stone.
+- `ConnectedModel`: roofs, rows, pillars and bodies that lie on their side, pictures chosen by place.
+- `ModernRecipes` reads stonecutting recipes for machines.
+- `IMultiTile.multiMaxLength(width)`.
+#### Fixed
+- Models with `cube_column_horizontal` as parent were missing; panes can have connected textures.
+
+### 3.41.67.10
+#### Added
+- `modern.fluid.pipe`: `PipeFlow` (fluid part of a pipe tile), `PumpFlow`, `PipeGraph`, `OpenEnd` (pipes that end in the open), `PipeReactions` (fluids that meet).
+- `modern.fluid`: `FluidArea` (drains and fills lakes), `WorldFluids`, `FluidItems` (fluids into and out of items), `PotionFluid`, `FluidText`.
+- `modern.multi`: `MultiBlocks` joins equal tiles to one body, such as a tank.
+- `modern.client`: `ConnectedModel` (textures that go on over neighbouring blocks), `ModelWraps`, `FluidModels` (fluid blocks without files), `FluidParticle`; `FluidBox` draws boxes of any size.
+- `ModernBlock.looksAround` with `PlacedState`: models that depend on the blocks around.
+- Machine recipes with potions as fluid.
+#### Fixed
+- Textures of fluids that no model shows were missing.
+
+### 3.40.67.10
+#### Added
+- `modern.redstone`: `BlockDiode` (plate with an input at its back and an output at its front), `LinkNetwork` (redstone without wires, by a pair of items), `ItemField`.
+- `BlockTargeted`: works on the block at one of six sides. `ModernBlock.lookOrder`, `ModernContent.sound`, `TileModern.look` (tiles that hold a part of the block state).
+- `modern.net.TileMessages`: from the screen of a tile to the tile. `modern.client.PartRenderer`: tiles with moving or coloured parts.
+- `IValueHost.valuesOn`: several fields on one side.
+- Modern assets: models of several parts (`neoforge:composite`).
+#### Fixed
+- Flat items in a value field sat inside its frame. Modern assets: texture of the lit redstone torch.
+
+### 3.39.67.10
+#### Added
+- `modern.filter`: `FilterSlot` (a place on a tile for an item that says what may pass, with an amount), `ItemFilter` (list and attribute filters with their screen), `ItemAttributes`.
+- `modern.value`: `IValueHost` (a different field on each side), `ChoiceBox` (one of several modes with icons), items and icons in a field.
+- `ModernMenus.container`: containers with a screen of their own. `ItemMoves.take` can ask for an exact amount.
+
+### 3.38.67.10
+#### Added
+- `modern.air`: `AirCurrent` (stream of air that pushes or pulls entities and works on items, also on belts and depots), `AirProcess` with washing, haunting, smoking and blasting, `AirParticle`.
+- `modern.world.BlockCutter`: breaks a block and collects its drops, fells trees, cacti, sugar cane and chorus plants.
+- `modern.kinetics.TileBlockBreaker`: drills and saws. `modern.logistics.WorkPiece`: one stack in work and its results.
+- `IItemCarrier.eachCarried`, `ItemLine.each`, `Carried.airType`/`airTime`.
+- Modern assets: the anvil texture and the model `block/air` have a 1.12 counterpart.
+
+### 3.37.67.10
+#### Added
+- `ILineTaker`, `ILineTunnel`: tiles above an `ItemLine` that take items off it or that they pass through (funnel, tunnel). `ISideInput.carriesFunnel`.
+- `ItemMoves`: takes one kind of item out of any inventory. `Flap`, `modern.client.FlapCurtain`: swinging rubber strips.
+- `modern.block.TileBlockEvents`: short messages to the clients through block events.
+- `ModernShapes.fromNorth`.
+
+### 3.36.67.10
+#### Added
+- `modern.logistics.ItemLine`: items moving along a line of blocks (belts): spacing, machines above, passing on to `ISideInput` blocks, falling off, saving. `EntityCarrier`: moves mobs and players on such a line. `ISideInput.slideIn`.
+- `ModelSprites.stitchTall` (sprites that are not square, which 1.12 refuses), `moved` (scrolling textures).
+- `ModernShapes`: `fromSouth`, `union`, `trace` for blocks made of several boxes.
+- `IWrenchable.wrenchedAt`: where the wrench hit the block. `KineticRenderer.extras`.
+
+### 3.35.67.10
+#### Added
+- `ModernRecipes`: fluids (`Processing.fluids`, `fluidResults`; names with `.fluid(id, name)`) and heat (`Processing.heat`, `IHeater` for the block below).
+- `modern.recipe.RecipeIndex`: finds the recipes for what lies in an inventory without trying all of them; crafting table recipes for machines (`shapeless`, `compressing`). `RecipeTake`: takes the items and fluids of a recipe.
+- `modern.fluid.FluidRow`: small tanks side by side, each with another fluid.
+- `modern.logistics`: items riding on a block. `Carried`, `IItemCarrier` (depot, belt), `IItemProcessor` (machine above it), `ISideInput`.
+- `modern.block.TileModern`: ticking tile that sends itself once per tick.
+- `modern.client.FluidBox`, `LyingItems`, `ModelSprites.stitch`.
+- `TileKinetic.minimumSpeed`: parts that need a certain speed say so.
+- `-Darchaiclib.rconOnServerThread=true`: RCON commands run in the server thread (for tests).
+- JEI pages of machine recipes: up to nine inputs, equal ones in one slot, fluids, heat, more than one catalyst.
+
+### 3.34.67.10
+#### Added
+- `modern.recipe.ModernRecipes`: crafting, smelting and machine recipes of a 1.21 original jar on 1.12. Common tags -> ore dictionary in both directions, conditions, chances. Recipes with items 1.12 does not have are left out, and so are those that would multiply an item (ink sac = black dye).
+- `modern.recipe.ItemApplication`: an item used on a block in the world makes another block.
+- `ArchaicJei.registerMachineCategory`: such recipes in JEI.
+- `ModernItems.exact`: no look-alikes. `ModernFeatures.ore`: veins.
+#### Fixed
+- `ModernItems`: grass, fern, the tall flowers, podzol and red sand gave the wrong item.
+- Item temperature: a server crash when an RCON command added an entity in the same moment.
+
+### 3.33.67.10
+#### Added
+- `modern.client.ModernObjLoader`: 1.14+ model json with `"loader": "neoforge:obj"` (block states, item models, part models) for every `ModernAssetFixer` domain.
+- `modern.client.ModelSprites`, `PartialModel.variant`: a model with other sprites (one template for every kind of wood).
+- `modern.world.ModernWoods` (planks -> log, modded wood too), `modern.world.ModernFluids.flow`.
+- `modern.kinetics.ItemKinetic`: places a part only where it fits. `modern.goggles.IGoggleProxy`: a block of a structure shows the information of its main block.
+- `IValueBox.valueTapped`, `valueReach`: a short "use" on the field.
+
+### 3.32.67.10
+#### Fixed
+- Value box slider: on Cleanroom the cursor was put into the mirrored row, so opening and closing it reversed a motor.
+- `ModernBlock`: no false "states do not fit in meta" warning for blocks that mark computed props in the constructor.
+
+### 3.31.67.10
+#### Added
+- `modern.value`: numbers set in the world. `IValueBox` on a tile: a field on the block, hold "use" for a slider; input, checks and network in `ValueBoxes`.
+- `modern.goggles`: `IGoggleInfo` lines beside the crosshair, some of them only with goggles (`Goggles.install`, `alsoWorn`).
+- `modern.wrench`: `IWrenchable`, `WrenchItem`.
+- `modern.placement`: `PlacementHelpers`, "use" puts a block where it belongs, with a preview.
+- `modern.client.ItemModelParts`: another item model on the head, added parts.
+- `modern.kinetics`: `BlockKineticDual`, `BlockKineticHorizontal`, `KineticText`; every `BlockKinetic` can be wrenched, tiles tell stress and overstress; `speedTo`/`speedFrom` for parts without a fixed ratio; smoke at overstress.
+- `ModernProps`: `HORIZONTAL_AXIS`, `ALONG_FIRST`.
+
+### 3.30.67.10
+#### Added
+- `modern.kinetics`: rotation networks in the manner of Create (rules derived from its MIT code, notice in META-INF/licenses). `TileKinetic`, `TileGenerator`, `BlockKinetic`, `IRotor`, `ISplitShaft`, `StressValues`, `KineticConfig`: shafts, small and large cogwheels, split shafts, speed and stress. Long lines do not grow the call stack, unloaded chunks are never loaded for a look at them.
+- `modern.kinetics.client`: moving parts. `PartialModel` (models without a block state), `KineticRenderer`, `ShaftEndsRenderer`, `RotorMesh`, `KineticClock`.
+- `ModernLang`: 1.13+ `lang/*.json` of an original jar served as 1.12 `.lang`.
+- `ModernShapes`: turns a box to a side or an axis.
+#### Fixed
+- `ModernAssetFixer`: ends of stripped logs.
+
+### 3.29.67.10
+#### Added
+- `GeoAnimator`: additive animation of vanilla 1.19+ Java models. `state`, `layer`, `walk` (animateWalk: clip time follows the limb swing), `headLook`, `motion`.
+- `RenderGeoEntity`: `overlay` (one more texture over the model), `alpha` (body opacity), `glow` with a changing strength.
+- `ModernTools.Armor.geo(model, texture)`: armour with a 3D geo model that follows the body of the wearer (`GeoArmorModel`).
+- `RenderGeoArrow`: arrows with a geo model. `GeoRenderer.renderInModelSpace`, `Pose.drop`.
+
+### 3.28.67.10
+#### Changed
+- `modern.crawl`: the limbs of `CrawlVisual` are rewritten.
+  - Steps follow the clock of a gait: a slow walk moves one limb after another, a fast one is a diagonal trot. Step length and time on the ground depend on speed.
+  - Every hold is chosen out of many places near the wanted one, by reach, height, surface, crossing of limbs and free way for the elbow.
+  - Hands and feet swing over what lies between two holds, stay within the reach of the arm, roll from heel to toe and never jump.
+  - The body rises before a step, sooner at a run; the neck lifts the head over steps; the hips stay up on the way down until the feet have left.
+  - Stance changes and body shifts start and stop softly. The gaze turns at a limited speed and does not go over the shoulder.
+- `CrawlRig`: `stride`, `strideGain`, `maxStride`, `trotFrom`, `splay`.
+
+### 3.27.67.10
+#### Changed
+- `modern.crawl`: more natural movement, made for big creatures. The hips are towed behind the chest along its trail and no longer cut through corners; the body rests on springs and does not jump with the path; the spine bends in turns and from floor to wall; shoulders and hips turn with the steps; slow creatures move one limb after another, fast ones in diagonal pairs; feet are placed ahead of the motion, lifted over obstacles and set down softly. Step length and time follow the size.
+- `CrawlBody`: walks straight over open floor instead of cell by cell; `turn`, `tilt`, `girth`. `CrawlNav`: `tall`, `lowCost`, `sideCost` lead a tall creature through roomy places. `EntityCrawler.posture()`.
+
+### 3.26.67.10
+#### Added
+- `modern.mesh`: sculpted skinned meshes in the `.iksm` format. `IksmMesh` (loader and skinning), `IksmPose`, `TwoBoneIk`, `client.IksmModel` (drawing, glow pass, mipmaps for big textures).
+- `modern.crawl`: creatures that move over any surface, without animation files. `CrawlNav` finds paths over floors, walls, ceilings, trees and through one block holes; `CrawlBody` moves along them, leaps and falls; `EntityCrawler` is the entity base; `client.CrawlVisual` puts every hand and foot on real blocks, bends the body to the free height, folds fingers over edges and lets hair and loose parts hang down.
+
+### 3.25.67.10
+#### Changed
+- New version scheme `major.backport.port.haev`: modern backports, old-version ports and HaEv (shaders, grass, explosions, utilities) are counted apart. Major 3: HaEv UtilAPI and HellYeahGrass are now parts of the library. The code is the same as in 2.27.75.
+
+### 2.27.75
+#### Changed
+- Horror shader is about twice as fast with the same picture:
+  - rays cross empty air in steps of 4, 8 and 16 blocks and need one texture read per step;
+  - light, fog, clouds and blurred reflections are traced for a quarter of their pixels per frame and put together from the previous frames, at the same speed of settling on any frame rate;
+  - water and glass are looked for in one walk; the frame is read in place instead of being copied; smaller bloom textures.
+- Far terrain of Hydra Dominatus gets coarser where the haze hides its detail anyway: about half of the polygons. New setting `farDetail` (0 = leave it as Hydra Dominatus is set).
+- `-Darchaiclib.shaderTimings=true` measures with GPU timestamps and no longer slows the game down.
+
+### 2.27.74
+#### Added
+- Horror shader: coloured light. Every lamp shines in its own colour (taken from the texture, so blocks of any mod work) with soft ray-traced shadows, its own highlight on wet and polished surfaces and a glow in the fog.
+- Stained glass colours the light that passes through it, from the sun, the moon and lamps, from any side; several panes filter one another. Coloured beams hang in the dust indoors.
+- Light bounces off blocks once and takes their colour (`quality` 1 and 2).
+- Reflections: what is not on the screen is traced among the blocks. Glass, ice, polished stone and metal blocks reflect.
+#### Fixed
+- Horror shader works with the far terrain of Hydra Dominatus: it was painted over with sky. Now it is lit, shaded by hills and sinks into the haze; the haze is thinner when there is far terrain.
+- Walls next to a lamp no longer glow by themselves.
+- Water stayed flat blue and glass opaque when Hydra Dominatus had nothing to draw.
+#### Changed
+- Horror shader: clearer colours, thinner mist near the ground, bright coloured light keeps its colour instead of turning white.
+
+### 2.27.73
+#### Changed
+- Horror shader written anew. It was a colour filter over the finished picture; now the world is drawn unlit and all light is computed in HDR: voxel-traced soft shadows of the sun and moon, ambient occlusion, directional fire light, damp surfaces with texture relief, puddles, eyes and lamps that really glow.
+- Lit fog with light shafts, low mist outdoors and dust indoors; underwater, blindness and fog of other mods are respected.
+- Volumetric ray-marched clouds with their own shadows, moonlit edges and lightning inside, a cratered moon, stars.
+- Dark water and wet ground reflect the scene and the sky.
+- Bloom, eye adaptation, filmic tone curve, edge smoothing, film grain.
+- A torch in the hand lights the surroundings (`heldLight`).
+- New settings in `config/archaiclib/world_shaders.cfg`: `quality`, `brightness`, `desaturation`, `fog`, `damp`, `reflections`, `detail`, `bloom`, `heldLight`, `aberration`. `strength` and `ink` are gone. Steps aside while a shader pack is active.
+
+### 2.27.72
+#### Changed
+- HellYeahGrass realistic style redone after photos of a real lawn: up to 320 thin curved blades per block (was 48) growing in tufts, with veins, dry blades, broad weed leaves, thin patches, and soil under them instead of the pixel texture.
+- Grass light: sun shining through blades, dark depth between them, shade cast by taller grass towards the sun, sky sheen.
+- Grass speed: density follows the size on screen, five blade LODs, chunks split into 8x8 / 4x4 cells, noise from a texture, 20 bytes per block instead of 56, front-to-back order, chunks hidden behind terrain are skipped (`occlusionCulling`), rebuilds limited to about 2 ms per frame.
+- Untouched old values in `config/archaiclib/hyg.cfg` move to the new defaults once.
+#### Fixed
+- Vegetation never appeared in a chunk that had none (or only far below / above) until the chunk was reloaded.
+
+### 2.27.71
+#### Fixed
+- Horror shader: no white halo around silhouettes against the sky, nights are readable again.
+
+### 2.27.70
+#### Changed
+- Horror shader redone in a black metal / DSBM style: no fog, sharp near-monochrome image, deep blacks, ink outlines, red stays blood red. The `mist` setting is replaced by `sharpness`, `contrast`, `ink` and `blood`.
+
+### 2.27.69
+#### Added
+- HellYeahGrass 1.5 (grass, cattails, vines) is now part of ArchaicLib (`com.electrifiedded.archaiclib.hyg`), settings in `config/archaiclib/hyg.cfg` (an old `config/hyg.cfg` is copied). With the standalone `hyg` mod installed the lib's copy stays off.
+#### Removed
+- Lumenized emissive bloom (LGPL code) with its chunk render layer, mixins, shaders and settings.
+- The unused "World shaders" settings (`config/archaiclib/shaders.cfg`) and the unused `arc` shader. REE and explosion shaders are unchanged.
+
+### 2.26.69
+#### Added
+- One log line per finished HaEv explosion: source, radius, blocks broken, entities hit and damaged.
+
+### 2.26.68
+#### Fixed
+- HaEv explosions (also replaced vanilla ones) did no damage and broke nothing when a mod block threw in `getExplosionResistance` (Thermal Foundation ore fluids). A throwing block or entity is now skipped with one warning.
+#### Changed
+- Explosion visuals follow the burst height: free-air bursts are an even sphere without dirt jets, stem or ground dust; ground bursts keep the lobes and the mushroom. Under water there is spray instead of fire and dust.
+
+### 2.26.67
+#### Added
+- HaEv UtilAPI is now part of ArchaicLib (`com.electrifiedded.archaiclib.haev`): GUI constructor, multiblock framework and hatches, energy and item/fluid pipes, Realistic Energy Engine, explosions, bloom, item temperature and climate, example machines. Remove the standalone `haevutilapi` jar.
+- Old worlds: `haevutilapi:` ids are remapped to `archaiclib:`, settings are copied from `config/haevutilapi` to `config/archaiclib`.
+#### Changed
+- Climate and item temperature are off by default (`config/archaiclib/climate`, `enabled`).
+
+### 2.25.67
+#### Added (modern backports)
+- Babaika mods: config `new_design` (on by default) renders the `_new` design files of the port, false keeps the original ones.
+
+### 2.24.67
+#### Added (modern backports)
+- Switchable designs for geo entities: `RenderGeoEntity.designs(() -> "_new")` picks `*_new` model, animation, texture and glow files and falls back to the original ones (`GeoDesigns`).
+
+### 2.23.67
+#### Fixed
+- JEI/HEI info pages with a structure grid, materials and tool slots could still stick out of the screen at big GUI scales (only the text was moved to a second page). Whole blocks now continue on following pages and a page is at most 128 px tall.
+
+### 2.23.66
+#### Changed (modern backports)
+- `modern.babaika`: `smart_ai` is now one mind (`BabaikaBrain`) instead of tweaks on top of the original goals. It plays an encounter in acts: stalk, show itself, staring game, creep up behind, hunt by sight, search, slip away. `smart_ai=false` keeps the original goals. New `BabaikaSpec` temperament fields (ACTS_*, REACT_*, CREEP_CHANCE, TOY_CHANCE), config `chase_speed_limit`, command `mode`; removed `flee_return_chance`, `stare_creep_chance`.
+#### Added (modern backports)
+- `modern.entity.HunterPathFinder`: A* with a 1500 node budget, used by `HunterNavigate`. The vanilla finder stops after 200 nodes, so in caves hunters got stubs of paths and ran into walls.
+#### Fixed (modern backports)
+- Babaikas: posture follows the path instead of the block they face, closed doors count as a way in, no hits through walls, teleports only to places connected to the player, no vanishing in plain sight.
+
+### 2.22.66
+#### Added (modern backports)
+- `original.OriginalCode`: runs engine-independent classes of an ARR original straight from the player's copy of the original jar (archaic_originals). A JSON spec lists the classes, type renames and bridge redirects for every Minecraft call; the classes are remapped with ASM and defined in the port's class loader, so the port ships none of that code and still behaves exactly like the original. `main` writes the same classes into a compile-only jar for the port's build.
+- `OriginalModAssets.jarOf(portModId)`.
+
+### 2.21.66
+#### Added (old ports)
+- `legacy.util.ForgeDirection`: 1.7.10 ForgeDirection (offsets, opposites, rotation, VALID_DIRECTIONS) with EnumFacing/BlockPos conversions.
+- `foundry` package: shared machine-mod foundation for the RotaryCraft family ports (filled step by step).
+
+### 2.21.65
+#### Fixed
+- JEI/HEI info pages taller than 140 px are split: the text continues on extra pages (title shows 1/2, 2/2...). Long descriptions no longer push the recipe window off the screen at big GUI scales.
+
+### 2.21.64
+#### Added (modern backports)
+- `MeshEmitter.trianglesLit` + `MeshEmitter.LIT` vertex format: per-vertex packed light (lightmap), for long meshes that span many blocks (1.17+ `light` argument of `VertexConsumer.vertex`).
+
+### 2.20.64
+#### Added (modern backports)
+- `modern.entity.ModernSerializers.VEC3D`: exact double Vec3 data-manager serializer. Vanilla `ROTATIONS` wraps values with `% 360` and must not carry positions.
+
+### 2.19.64
+#### Added (modern backports)
+- `modern.world.VoxelQuery`: block-exact collision queries for creatures that run their own physics (wall/ceiling crawlers, IK walkers): solid / full-cube tests, collision boxes, DDA raycast through partial shapes, nearest-surface probe with a blended normal. JOML vectors; unloaded chunks read as stone, so probes never load chunks.
+- `modern.client.MeshEmitter`: immediate triangle output for CPU-skinned or deformed meshes (the 1.12 stand-in for a 1.17+ `VertexConsumer` loop), with per-triangle filter and computed UVs.
+
+### 2.18.64
+#### Fixed (modern backports)
+- `HunterMobility` watchdog only judges a mob that is trying to move: standing still on purpose (stare, freeze, peek, ambush) was treated as stuck and got path clears, random hops, side steps and mantle teleports.
+- Wall climbing starts only after 3 ticks pressed into the wall and only when the path does not go around it (corner clipping started climbs on walls it was rounding).
+- Straight approach only after 10 ticks without a path, instead of overriding the move target every tick between repaths.
+- Unstuck hop goes roughly towards the goal, not in a random direction.
+- `HunterNavigate` is a ground navigator now: the vanilla climber navigator kept walking straight at a stale target after every failed or cleared path, into walls.
+
+### 2.17.64
+#### Added (modern backports)
+- `modern.entity.HunterMobility`: movement brain for horror hunters without block breaking/placing - wall climbing only where it leads somewhere, ladders/vines both ways, crawl-gap detection, fast real swimming (steer, dive, climb out), overhang/ledge mantle (beats the "pillar + blocks around it" trick), straight approach when the path runs out, stuck watchdog (repath, hop, opening search, mantle; `stuckLevel()`).
+- `modern.entity.HunterNavigate`: climber navigator that plans through water.
+#### Changed
+- Babaika forks use HunterMobility (climbing no longer needs a target, swimming for every fork, `BabaikaNavigate` extends `HunterNavigate`).
+
+### 2.16.64
+#### Fixed (modern backports: freezes when a horror mob hits you)
+- New `modern.client.ClientWarmup`: textures and geo models are loaded a little each tick once a world is open, not in the frame they are first needed. `ModernOverlays.fullscreen` / `frames` register their pictures automatically (Antlers blood, Hybrid VX jumpscare frames, Anomaly jumpscare), `ModernOverlays.preload(...)` for pictures a port binds itself; `RenderGeoEntity` parses its geo + animation files and compiles display lists ahead.
+- `ModernPostEffects`: each post shader is built once and swapped in and out instead of being recompiled every time the condition starts (`loadShader` hitch); a shader the player picked is still left alone.
+- `ModernWorld.heightNoLeaves`, `HorrorFx.distantSound`, `HorrorFx.spawnAround` never load or generate a chunk (spawns up to 80 blocks away could generate terrain on the server thread); `spawnAround` returns null there.
+
+### 2.15.64
+#### Added (modern backports)
+- `modern.horror.StalkerSense`: player view cone + line of sight (`seenBy`, `watcher`, `exposed`), cover spots no player can see (`hiddenSpot`), spots out of view but in line of sight (`revealSpot`), `behind`, `intercept`, `ground`, `snuffLights` (torches go out, mobGriefing).
+- `modern.horror.Hearing`: player noises per dimension (mining, placing, fighting, doors/chests, sprinting, jumping; sneaking halves them), `heard(world, at, range, maxAge)`, `loudness(player, ticks)`.
+- `modern.horror.VictimMemory`: per-player persisted counters for escalating monsters.
+#### Changed (babaika forks: Goatman/Cave Dweller, Steve Dweller, Assimilator, Frank Mimicker, Hydra, Pale Hound)
+- Smarter stalking (config `smart_ai`, default on): creeps from cover to cover where nobody sees it, freezes when glimpsed, slips back into cover if watched, follows noises, peeks out to be spotted, walks up behind a player who keeps their back turned; puts out torches as it passes (`douse_lights`).
+- During a stare: look away and it may be closer when you look back (`stare_creep_chance`).
+- After fleeing it may hide and come back once instead of leaving (`flee_return_chance`).
+- Chase: a target that broke line of sight for 3 s finds it waiting ahead of them (once per chase).
+- Spawns never in a player's view; cave noises come from the creature's direction; mining/fighting/running brings the next spawn sooner (`hearing_range`).
+#### Fixed
+- Babaika target goals kept running after the attack target was cleared, so a creature could not be spotted again.
+
+### 2.14.64
+#### Fixed (modern backports)
+- `potion.ModernEffects` Darkness: fog now follows 1.19 `DarknessFogFunction` (end = lerp(blend, render distance, 15), start = 0.75 * end) with a 1 s fade; was a pulsing fog down to 6 blocks that hid dark mobs completely.
+#### Added (modern backports)
+- `block.ModernAssetFixer`: 1.13 flattening table for vanilla texture names in converted models (oak_planks -> planks_oak, logs, leaves, doors, wool/terracotta/glass/concrete colors, stone bricks...), plus `textureAlias(modern, legacy)` for extras.
+
+### 2.13.64
+#### Added (modern backports)
+- `modern.gui.ModernMenus`/`ModernMenu` + client `GuiModernMenu`: MCreator 1.20 "GUI with slots" on a 1.12 container: custom slots by MCreator index (input/output/display), player inventory, background images, ImageButtons to server logic, "while open" tick, on-take and on-close procedures, input items returned on close.
+
+### 2.12.64
+#### Added (modern backports)
+- `modern.gui.ModernGuis` + `modern.client.ModernScreens`/`GuiModern`/`GuiImageBook`: MCreator 1.20 "GUI with menu" screens without containers: server opens a client screen by id, tracks the open one (`isOpen` = `containerMenu instanceof XMenu`), button presses go to per-screen server handlers; base screen with MCreator blit/label/ImageButton coordinates; image page book with arrows.
+
+### 2.11.64
+#### Added (modern backports)
+- `modern.world.ModernTrees`: 1.20 `minecraft:tree` features (straight/cherry trunk, blob/cherry foliage, attached_to_leaves decorator) as 1.12 generators for saplings and worldgen.
+
+### 2.10.64
+#### Added (modern backports)
+- `ModernItem.onUse/onUseOnBlock/onHurtEnemy` and `ModernTools.Sword.onHurtEnemy/onUse`: 1.20 item procedures as lambdas.
+
+### 2.9.64
+#### Fixed
+- `ModernBlock`: boolean properties default to false like 1.20 (1.12 picked true).
+
+### 2.8.64
+#### Added (modern backports)
+- `modern.block.ModernBehavior`: MCreator procedure slots as lambdas on `ModernBlock`/`ModernFlower`/`ModernPane` (`behavior().onTick/tickEvery/onAdded/onCollide/onUse/onNeighbor/onBroken/onDisplay/power`) + state helpers (`copyProps`, `getInt`, `with`, `direction`).
+#### Changed
+- `ModernPillar` passes right-clicks without an axe to the block's behaviour.
+
+### 2.7.64
+#### Added (modern backports)
+- `modern.block.ModernAssetFixer`: serves 1.20 block/item assets of an original jar to 1.12 (model parents mapped to 1.12 twins, vanilla texture folders, blockstate keys re-sorted/cleaned/expanded for the 1.12 block, multipart `when` cleaned, wall none/low/tall, button face+facing).
+- `OriginalModAssets.addTransformer`: rewrite resources served from original jars.
+- `modern.block` families under 1.20 property names: `ModernBlock` (any properties incl. MCreator `blockstate`, meta packing, placement modes, per-state shapes), `ModernPillar` (axe stripping), `ModernSlab`+`ModernSlabItem`, `ModernStairs`, `ModernWall`, `ModernFence`, `ModernFenceGate`, `ModernDoor`, `ModernTrapDoor`, `ModernButton`, `ModernPressurePlate`, `ModernPane`, `ModernLeaves`, `ModernSapling`, `ModernFlower`, `ModernDoublePlant`; `ModernSpec` = 1.20 block properties; `ModernProps` = 1.20 property names.
+- `modern.block.ModernContent`: registers blocks/items under 1.20 ids with items, translation keys, tab and item models.
+
+### 2.6.64
+#### Added (modern backports)
+- `modern.data.PlayerVars`: MCreator player variables per namespace (`PlayerVars.of(player, ns).get/set/add/countDown/getBool/getString`), saved in the player's data, kept on death/dimension change and synced to the owning client.
+- `modern.net.ModernNet`: lib network channel; `particles(world, id, x, y, z, count, dx, dy, dz, speed)` = 1.20 `ServerLevel.sendParticles` for modern vanilla ids and registered `ModernParticles` types.
+- `ModernParticles.spawnAny(...)`: spawn by modern id (campfire smoke, poof, drips, ash, soul...) or registered type.
+- `modern.horror.FearMeter`: a per-player fear meter with tiers, natural/dark/day rates, sleep/fishing/food relief, sources that raise it, panic attacks and an event table (`on(ticks, rollsPerTier, action)`).
+- `modern.horror.HorrorFx`: vanish, "who looks at this entity" (`watcher`, `looksAt` with block occlusion), `facingEachOther`, distant sounds, hold a victim in front, spawn in front / around a player.
+- `modern.horror.Breach`: break glass in a box and restore it later (saved), bash wooden doors.
+- `modern.entity.ModernFreeze`: 1.17 powder-snow freezing (ticks frozen, slowness, damage, client frost overlay).
+- `ModernOverlays`: animated frame overlays (`frames`, `seq`), frost, custom drawers, inventory-screen HUD (`inventory`), `blit`.
+- `modern.client.ModernPostEffects`: post shader while a condition holds, FOV override (`fovWhile`, `jitter`).
+- `EntityGeoMob`: synced state animation (`setStateAnimation`, `stateAnim(controller)`) for MCreator "set animation" procedures.
+
+### 2.5.64
+#### Added (modern backports)
+- `modern.world.ModernFeatures`: 1.18+ placed features from a biome modifier (rarity_filter/count, in_square, heightmap WORLD_SURFACE or OCEAN_FLOOR, biome filter, simple_block) as a 1.12 world generator.
+- `modern.world.ModernGameRules`: mod game rules (1.14+ GameRules.register). The rule is added to each world when it loads, so `/gamerule` works and the value is saved.
+- `modern.client.ModernOverlays`: MCreator full-screen overlays (a texture stretched over the screen while a condition holds, optional alpha function).
+- `modern.client.ModernParticles`: 1.14+ sprite-set particles. The frames are stitched into the block atlas; frame cycling or age-stretched frames, size, lifetime, gravity.
+- `ModernTemplate.Options.ignore(...)` / `ModernStructures.Single.ignore(...)`: the 1.20 block_ignore processor for any block ids.
+- `modern.entity.ModernGoals.when(goal, condition)`: MCreator goals with a condition procedure (checked in canUse and canContinueToUse), mutex bits kept.
+- `ModernWorld.within(...)`: entity search that stays cheap for MCreator's huge boxes (players from the player list, the loaded entity list past 256 blocks). `nearest` and `any` use it.
+- `modern.block.BlockModernFacing`: MCreator rotatable custom-model block (facing, per-facing pixel shapes, fixed drop, render layer).
+- `modern.entity.ModernSpawns`: SpawnPlacements-style spawn predicates that replace the vanilla rule; `unique(...)` = MCreator NONE(X, size).
+- `EntityGeoMob.isAggressive()`: synced "has a target" flag (1.19 Mob.isAggressive) for client animation predicates.
+- `ModernMobs.replace(old, factory)`: variant swap (despawn + summon in place).
+- `OriginalModAssets.readOriginal` reads from the classpath when the port registered no original (ports of permissively licensed mods ship the original's data files). Template and loot loading go through it.
+
+### 2.4.64
+#### Added (modern backports)
+- `modern.babaika`: a factory for Cave Dweller-style stalker mobs ("babaika"). `BabaikaSpec` holds everything a fork changes (ids, sounds, render scale, head bone, stats, config defaults, behaviour switches); `BabaikaFactory.register(mod, event, spec, EntityClass)` sets up the config file, sounds, entity + egg, spawn/noise timers, the `/<modid>` test command and the geo renderer with the eyes glow. A port is now a 25-line mod class plus its assets.
+- Shared behaviour covers Goatman and the upstream Cave Dweller 1.6 additions (fights back when hurt, non-player targets, shield disabling, noise-to-target option), plus per-fork switches: Pale Hound (smashes fragile blocks, swims, hunts mobs, flees with Darkness when hurt or burning, wolf ambience, armor) and Hydra (stalks towards players, ring teleport, close spawns without a path).
+- Spawner counts live babaikas once a second instead of every tick.
+
+### 2.3.64
+#### Fixed (modern backports)
+- Glowing geo layers (`LayerGeoGlow`, 1.20 RenderType.eyes) were dimmed by the world light when Exterminatus is installed: it overrides the fullbright lightmap coords. Without a shader pack the glow pass now turns the lightmap off, so eyes are fully bright at night; with a pack it still goes through the eyes stage. Debug switch `-Darchaiclib.debugGlow=true` tints glow layers green.
+
+### 2.2.64
+#### Added (modern backports)
+- `modern.world.ModernTemplate`: 1.17+ structure templates (.nbt) read from a port's original jar and placed in a 1.12 world with rotation, block_ignore-air, beard_box (box cleared, ground layer bearded down), chest loot tables, container items, bed colours and entities (villagers keep their mapped profession). Works inside lag-free `ChunkStagedGen` jobs.
+- `modern.world.ModernBlockStates`: flattened 1.13+ block states -> 1.12 (colour, wood and stone families, slabs/stairs/walls, props copied by name, closest look for blocks 1.12 lacks: deepslate, blackstone, basalt, tuff, lanterns, froglights...). Overridable per id.
+- `modern.world.ModernItems`: 1.13+ item ids -> 1.12 item + meta (block items through ModernBlockStates), 1.20 stack NBT.
+- `modern.world.ModernLoot`: 1.20 loot tables from the original jar converted to 1.12 LootTables (items mapped, set_potion -> set_nbt, pool names, unknown functions dropped); `fill(world, id, inventory, rand)`.
+- `modern.world.ModernStructures`: data-driven structures (structure_set random_spread with the exact 1.20 chunk math) as a world generator: random rotation, MOTION_BLOCKING_NO_LEAVES surface, biome predicate, config switch.
+- `modern.entity.ModernVillagers` + `modern.client.ModernVillagerSkins`: 1.14+ professions with BasicItemListing trades per level; the 1.14 overlay texture is layered over the 1.12 villager / zombie villager skin at runtime.
+
+### 2.1.64
+New version scheme: 2.X.Y, where X counts the modern-backport track (mods from 1.16-1.21 brought down to 1.12) and Y the old-port track (1.5-1.8 mods, was 1.64.0). Ports that require archaiclib 1.x keep working.
+#### Added (modern backports, new `modern` package)
+- `modern.geo`: own GeckoLib-format engine, no GeckoLib dependency. `GeoModel` (Bedrock .geo.json 1.12.0+: per-face and box UV, bone/cube pivots and rotations, inflate, mirror), `GeoAnimation` (.animation.json: rotation/position/scale, pre/post, all GeckoLib easings with args, catmullrom, step, loop/once/hold_on_last_frame), `Molang` (math.*, query.anim_time/life_time, variables; constants folded), `GeoAnimator` (GeckoLib-style controllers with transition blending and pose hooks).
+- `modern.geo.client`: `RenderGeoEntity` (RenderLivingBase-based, so hurt flash, death tilt and layers stay vanilla; bones as display lists), `LayerGeoGlow` (1.20 RenderType.eyes), `GeoResources` (loads through resource packs and original jars, cleared on F3+T).
+- `compat.ExterminatusCompat`: emissive layers are drawn inside Exterminatus' eyes stage, so shader packs (Illuminatus) treat them as glowing. No-op without Exterminatus.
+- `modern.entity.EntityGeoMob` (synced one-shot animations and texture variant, damage immunities by 1.20 damage type), `ModernMobs` (lookAt, moveTo, 1.20 damage type keys), `ModernPlayers` (gamemode checks, grant advancement, stop sounds).
+- `modern.world.ModernWorld` (nearest/any in AABB.ofSize, MOTION_BLOCKING_NO_LEAVES height, isDay, visual lightning, play sound by id, MCreator raycast, spreadplayers), `modern.tags.ModernBlockTags` (1.13+ block tags as predicates), `modern.data.ModernVars` (MCreator map variables as WorldSavedData), `modern.util.ServerWork` (queueServerWork).
+- `modern.potion.ModernEffects.DARKNESS` (`archaiclib:darkness`): the 1.19 Darkness effect, a black pulsing fog that closes in around the player.
+
+### 1.64.0
+#### Added
+- `legacy.client.LegacyConnectedTextures`: the common 1.7 47-tile connected texture scheme (8 neighbours in the face plane -> tile 0..46), for world-aware `getIcon` overrides of `LegacyBlock`.
+- `legacy.entity.LegacyTravel.travelToDimension(entity, dim, x, y, z)`: 1.7 `travelToDimension` + `setPositionAndUpdate` without the vanilla nether-portal search.
+#### Fixed
+- LegacyBlock models with bounds outside 0..1 (1.7 oversized blocks such as 4x4 floor runes) stretch the whole icon over that axis like 1.7 RenderBlocks, instead of reading past the sprite.
+
+### 1.63.1
+#### Fixed
+- 1.7 tools/swords (`isFull3D`) baked through `ArchaicItem.registerMetaTexture` (model `<item>/meta_<n>`) got `item/generated` instead of `item/handheld`: they were held like flat items in third person.
+
+### 1.63.0
+#### Added
+- `IItemRenderer.ignoresHandSide()`: two-handed 1.7 first-person renderers (draw both arms themselves) get the unmirrored main-hand transform in the off hand too.
+
+### 1.62.0
+Also contains everything from 1.56.0-1.61.0 (not published separately): `LegacyItems17`, `LegacySheetPotion`, world-aware 1.7 `getIcon` in LegacyBlock models, `LegacyBlockLeaves` + `LegacyTreeGen`, `client.model.LegacyObjModel`, `legacy.item.LegacyArmor` (needed by Thaumcraft 4 Legacy).
+#### Added
+- `jei.ArchaicJei.GridRecipe.footer(String...)` + `GridCategory.footer(int)`: extra text lines under a JEI grid recipe (vis/essentia cost etc.).
+
+### 1.61.0
+#### Added
+- `legacy.item.LegacyArmor`: 1.7 `ItemArmor` shape (int armor type 0-3, `getArmorTexture17`/`getArmorModel17` with the 1.7 slot, `prepare` part visibility, `material()` with 1.7 reduction order, dye-colour NBT helpers).
+
+### 1.60.0
+#### Added
+- `client.model.LegacyObjModel`: 1.7 `AdvancedModelLoader`/`IModelCustom` OBJ models (renderAll/renderPart/renderOnly/renderAllExcept, groups from g/o, fan triangulation, 1.7 V flip, lazy load from resources).
+
+#### Fixed
+- `LegacyItemIcons.bakeAll` skips items that have a full `IItemRenderer` (registered before it), so they get the builtin model instead of a missing 1.7 icon in the GUI.
+
+### 1.59.0
+#### Added
+- `legacy.block.LegacyBlockLeaves`: 1.7 `BlockLeaves` (meta bit 4 player-placed, bit 8 check decay, 1.7 decay search, `beginLeavesDecay`, shears, fast-graphics opacity/culling, rain drips).
+- `legacy.world.LegacyTreeGen`: 1.7 `WorldGenAbstractTree` with int coordinates and `setBlockAndNotifyAdequately(world, x, y, z, block, meta)`.
+
+### 1.58.0
+#### Added
+- `LegacyBlock`: 1.7 world-aware icons (`getIcon(IBlockAccess, x, y, z, side)`: connected/position-random textures) are honoured by the generated block model. Blocks overriding it get an unlisted `LegacyMetaBlock.RENDER_KEY`; each distinct (meta, 6 icons) combination becomes a render key above 15 and is baked once.
+- `IArchaicRenderBlock.getArchaicIcon(side, key)` / `getArchaicBaseKey(key)` (model icon lookup and the meta behind a world-variant key).
+
+### 1.57.0
+#### Added
+- `legacy.item.LegacySheetPotion`: base for 1.7 mod potions with an icon in the mod's own atlas (`setIconIndex` cells), drawn through the Forge inventory and HUD hooks (the 1.7 bind-in-getStatusIconIndex trick shows wrong icons on the 1.12 HUD).
+
+### 1.56.0
+#### Added
+- `legacy.item.LegacyItems17`: 1.7 MCP names of `Blocks`/`Items` fields (as in decompiled 1.7 source) -> 1.12 item/block/block-item/stack (renames such as `potionitem` -> `potion`; blocks without item give an empty stack).
+
+### 1.55.0
+#### Added
+- Before downloading original mod files the client shows a confirmation window ("Do you confirm that ArchaicLib downloads these files? Yes/No") listing every file and each of its links with a checkbox to disable it; optional "remember my answer". Stored in `config/archaiclib/originals_consent.json`; window can be turned off with `askBeforeDownload` in `originals.cfg`.
+
+### 1.54.0
+#### Fixed
+- `ai.path.Goal.near` measures the vertical distance to the mob's body (feet to 1.5 above) instead of the feet: a chest on a shelf two blocks above the floor could not be reached from any cell, so the search used its whole node budget (slowing every other mob's search) and failed. New helper `Goal.bodyDy`.
+
+### 1.53.0
+#### Added
+- `crafting.LegacyCraftingContainer`: rectangular grids (width x height, e.g. the 3x6 Extended Workbench), plus overridable `computeResult` (custom recipe fallbacks) and `isBenchValid` (multiblock benches made from several blocks).
+
+### 1.52.1
+#### Fixed
+- Swords, tools and other 1.7 `isFull3D()` weapons from ported mods were held like flat items; they now use the `item/handheld` pose like vanilla swords (reported for Ultimate Pun and Shadow World, affects all ports).
+
+### 1.52.0
+#### Added
+- Bow pull animation for ported 1.7 items: LegacyItemIcons samples 1.7 `getIcon(stack, pass, player, usingItem, useRemaining)` per use tick into model frames; plain ItemBow subclasses with the vanilla icon get the vanilla pull frames. API: `ArchaicItem.registerUseFrames`.
+
+### 1.51.0
+#### Added
+- `legacy.world.LegacyBiome`: base for 1.7 BiomeGenBase subclasses (setters for the private final temperature/rainfall/heights/snow/rain/name fields, 1.7 decorate(x,z) and tree-picker bridges, block top/filler setters).
+- `legacy.world.LegacyPlantGen`: 1.7 WorldGenTallGrass/DeadBush/Flowers for mod plants.
+- `legacy.world.LegacyGenUtil.chunkLoaded`: 1.7 chunkExists.
+- `LegacyChunkGenerator.substituteTerrain` (swap blocks before biome surface/caves) + `vanillaPopulate` flag.
+- `LegacyLayerBiomeProvider(genBiomes, index, spawnBiomes)` for 1.7 WorldChunkManagers with own GenLayers.
+- `LegacyEntityList`: 1.7 names with a different mod prefix / vanilla renames, `idFor`, `setSpawnerMob`.
+- Test aid `/archaicgen <dim> <cx> <cz> <r>` (only with `-Darchaiclib.testCommands=true`).
+
+### 1.50.0
+#### Fixed
+- `client.HudStateGuard`: hearts/food/XP/hotbar no longer render translucent when some mod leaks raw GL11 colour/blend/alpha state (GlStateManager cache desync). Real GL state + cache are resynced right before each vanilla HUD element.
+
+### 1.49.0
+#### Added
+- `legacy.block.LegacyBlock` (+ `LegacyBlockBush`, `LegacyBlockFalling`, `LegacyBlockRotatedPillar`, `LegacyBlockVine`, `LegacyBlockTorch`): 1.12 blocks with the 1.7.10 method shapes bridged from the 1.12 ones; icons/render types via IArchaicRenderBlock.
+- `legacy.client.LegacyItemIcons`: generated item models from unchanged 1.7 `registerIcons`/`getIconFromDamage` code, item colours, `icon(item, meta)` for renderers.
+- `legacy.client.LegacyRenderLivingBase`: 1.7 `shouldRenderPass`/`setRenderPassModel` as a layer.
+- `LegacyDirection`, `LegacyClientPlayer`, `LegacyFacing` 1.7 field names, `LegacyRecipes.addRecipe(IRecipe)`, `LegacyChestGenHooks.addItem(category, content)`.
+#### Changed
+- `IIcon`/`IIconRegister` are no longer client-only (ported common classes create IIcon arrays).
+- `LegacyGameRegistry.registerBlock(block, ItemBlockClass, name, ctorArgs...)`: the 1.7 FML form that builds the ItemBlock reflectively from a `(Block, args...)` constructor.
+
+### 1.48.0
+#### Added
+- `OriginalModAssets.legacyRoot(domain, jarPrefix)`: serve textures of pre-1.6 originals (1.5.2 and older zips have no `assets/` folder, e.g. `mods/<mod>/textures/...`); aliases of such a domain resolve inside that folder too, so odd old names like `item.Creature Stick.png` get clean 1.12 names. VintageFix listing included.
+- `legacy.client.LegacyTechneModel`: data-driven replacement for 1.2-1.7 Techne-exported models (box rows + optional animator lambda for the old setRotationAngles body). Tables can be generated from decompiled models with `_tools/techne2table.py`.
+- `LegacyClassStructure.Dialect`: replay structure classes of other versions; `Dialect.V152` reads obfuscated 1.5.2 classes (`setBlock(x,y,z,blockId)` with `Block.blockID` ints, numeric ids), `Dialect.custom` for more.
+- `legacy.sound.LegacyWavSounds`: play pre-1.6 `.wav` sounds from the original (registers paulscode's WAV codec; listed sound files are looked up as `.wav`).
+- Test aid: JVM flag `-Darchaiclib.keepEntitiesTicking=true` keeps entities updating on a server without players (1.12 freezes them after 300 ticks), for RCON behaviour tests.
+#### Fixed
+- `LegacySpawns`: water creatures (`WATER_CREATURE`) now get the `IN_WATER` spawn placement; before they defaulted to on-ground placement and never spawned naturally.
+
+### 1.47.0
+#### Added
+- `jei.ArchaicJei.registerInfoCategory`: JEI/HEI info pages (InfoEntry/Layer) - structure pattern layers (cycled, hover tooltips), rotating entity preview, auto-counted materials, extra item slots and wrapped description text. For mobs built from blocks, shrines, NPC jobs.
+
+### 1.46.1
+#### Fixed
+- `LegacyChunkGenerator`: crash (ConcurrentModificationException in StructureStart.generateStructure) when entering a legacy dimension with structures (e.g. Shadow World): re-entrant populate calls from cascading chunk loads are now deferred until the outer structure pass finishes.
+
+### 1.46.0
+#### Added
+- `world.ParallelRays`: runs an old explosion's ray-cast slices on all cores (read-only phase; slices touching unloaded chunks are replayed on the server thread, result identical).
+- `BlockPosSet` accepts adds from worker threads (per-thread shards) and skips consecutive duplicate ray steps.
+
+### 1.45.0
+#### Added
+- `util.BlockPosSet`: long-keyed `Set<BlockPos>` (1.12 BlockPos.hashCode collides badly; big blasts spent seconds in HashSet.add).
+- `BlastBatch.packetSample(list)`: caps the block list sent in `SPacketExplosion` (client froze breaking 100k+ blocks with particles).
+
+### 1.44.1
+#### Changed
+- `BlastBatch` resends touched chunks once at the end of the server tick (TNT chains no longer resend the same chunks per blast).
+#### Added
+- `BlastBatch.rayGrid(configured, power, stepScale)`: caps an old explosion's ray grid to what its radius needs.
+
+### 1.44.0
+#### Added
+- `world.BlastBatch`: open/close around a mass block edit (old copy-pasted explosions) - setBlockState writes straight into chunks without per-block lighting, neighbour cascades or block packets; on close one border neighbour pass, lazy relight and whole-chunk resend. Backed by a `World.setBlockState` mixin.
+
+### 1.43.0
+#### Added
+- `legacy.world.LegacyStructureComponent`: the 1.7 `StructureComponent` API (int `coordBaseMode`, Block+meta placement without 1.12 rotation, `fillWithBlocks`/`fillWithMetadataBlocks`/`fillWithRandomizedBlocks`, the 1.7 `getMetadataWithOffset`, `BlockSelector`, chest/door helpers) so decompiled 1.7 villages/strongholds port line by line.
+- `legacy.world.LegacyChestContent`: 1.7 `WeightedRandomChestContent` + its chest fill algorithm.
+- `LegacyChunkGenerator.structure(MapGenStructure, aliases...)`: mod structures (1.7 villageGenerator etc.) recorded per chunk, placed in populate, found by `/locate` and `findNearestStructure` (1.7 names as aliases).
+- `LegacyClassStructure` now also records the chest and spawner set-up of replayed 1.7 schematics (`getTileEntity` -> `generateChestContents(rand, Loot, te, n)` / `setEntityName("Mob")`) and hands them to a new `TileListener` after placing the blocks.
+- `client.texture.AngleSprite`: 1.7 custom-compass sprite (animated strip whose frame follows an angle, with the 1.7 needle damping).
+- `legacy.world.LegacyChunkedStructure`: one or more replayed `LegacyClassStructure`s at a fixed origin, pre-split per chunk and written straight into each chunk's `ChunkPrimer` during generation (no cascading loads) - for giant 1.7 schematics that the original placed from a single populate call.
+- `IArchaicRenderBlock.RENDER_LADDER` (1.7 render type 8): a double-sided plane 0.05 from the wall picked by the 1.7 meta 2..5 (signs, notes, ladders and other wall-hung flat blocks).
+
+### 1.42.0
+#### Added
+- `original.OriginalDownloader`: ARR ports no longer need the player to hunt for the original mod file. Every port ships `archaic_originals.json` (file name, SHA-256, size, original page, download mirrors - CurseForge CDN first, then the authors' official pages/GitHub/MCArchive/Wayback copies of the official site). At start-up ArchaicLib downloads missing files into `archaic_originals/`, checks size + SHA-256, and tries the next mirror on failure.
+- A mirror may serve a zip: the manifest's `inner` names the file to extract from it.
+- `alternatives` in a manifest entry: another acceptable build (own hash/mirrors) tried when all mirrors of the main file fail.
+- Mirrors may be `scrape:<page> <regex>`: the page is opened and the current download link (sites with expiring links) is taken from it; the SHA-256 check still decides.
+- Short stall timeout (`stallTimeoutSeconds`, default 5): a dead link is skipped after 5 s of silence, a slow but steady download is never cut off.
+- Loading-screen progress bar while downloading (file name and MB done / total).
+- Per-mod editable sources: the manifest is copied to `config/archaiclib/originals/<port>.json`; edit links there (set `"locked": true` to keep your edits across updates). `config/archaiclib/originals.cfg`: `autoDownload` (default true), `stallTimeoutSeconds`.
+- Main-menu banner when something could not be downloaded; click it for the list with "Download" links, "Open folder" and "Retry download". One chat message with clickable links after joining a world.
+#### Changed
+- The missing-originals screen no longer pops up by itself on the main menu; it opens from the banner.
+
+### 1.41.0
+#### Added
+- `legacy.world.LegacyChestGenHooks`: 1.7 ChestGenHooks.addItem categories (dungeonChest, pyramidJungleChest, ...) on 1.12 loot tables, plus `fillChest` for 1.7 generateChestContents in world gen.
+- `LegacyArrows.shot(world, shooter, velocity)`: 1.7 `new EntityArrow(world, shooter, velocity)` bow shot.
+
+### 1.40.1
+#### Fixed
+- `LegacyModSounds.autoRegister` crashed ("missing /assets/<modid>/sounds.json") for ports that ship no original assets: sounds.json is now read from the original jar in `archaic_originals`; if it is nowhere, a warning is logged instead of crashing.
+
+### 1.40.0
+#### Added
+- `util.FastRandom`: drop-in `java.util.Random` (SplitMix64, no atomic CAS per call) + `FastRandom.shared()` per-thread instance; ported mods use it in place of `new Random()`.
+- `LegacyWorld.rpos(x,y,z)`: per-thread reusable read-only position.
+#### Changed (performance)
+- `LegacyBlockIds.state(block, meta)` caches the 16 meta states per block (no getStateFromMeta/try-catch per setBlock).
+- `LegacyWorld.getBlock/getBlockMetadata/isAirBlock/blockExists` and `LegacyBlockIds.getBlock/getMeta` no longer allocate a BlockPos.
+- `LegacyWorld.setBlock` rejects y outside 0..255 before allocating; `LegacyBlockIds.setBlock` routes through it.
+- `LegacySounds.get` caches registry lookups of non-legacy sound names.
+
+### 1.39.1
+#### Changed
+- Staged sapling/grass growth runs the real vanilla generators (`ChunkStagedGen.deferOp`) instead of a simplified copy.
+
+### 1.39.0
+#### Added
+- `ChunkStagedGen.registerOp/deferOp`: persistent deferred real-world operations (vanilla generators) run as soon as their whole area is loaded and has its staged blocks; never load a chunk.
+- `world.StagedWorld`: drop-in `LegacyWorld` facade for old structure generators; inside a `ChunkStagedGen` job all reads/writes (blocks, tile entities, height, top solid block, sky, biome, freeze); sapling/grass growth uses the real vanilla generators via `deferOp` go to the staged session, outside it behaves like `LegacyWorld`.
+- `ChunkStagedGen.spawnEntity`: structure entities are spawned only when their chunk really exists (stored as NBT with the chunk's pending blocks and spawned right after them); never loads a chunk.
+
+### 1.38.0
+#### Added
+- `client.skin.LegacyPlayerSkins`: skin of any account by player name (Mojang profile service + vanilla SkinManager, 64x64/slim, cached; default Steve/Alex while loading/offline) - replacement for the dead skins.minecraft.net / s3 MinecraftSkins downloads; `isModernLayout(texture)` (64x64 vs 64x32 skin).
+- `world.DeferredWorldGen`: run old populate-time structure code at the end of the server tick (no cascading worldgen).
+- `LegacyWorld`: getHeightValue, getTopBlock, getTopSolidOrLiquidBlock, canBlockSeeTheSky, canBlockFreeze, doesBlockHaveSolidTopSurface, growSapling, grow, newPainting (1.7 direction).
+- `LegacyEntityHelper.copyDataFrom` (1.7 Entity.copyDataFrom).
+- `ArchaicItem.registerMetaTextureLayers`: multi-layer generated item models (1.7 multi render pass items, spawn eggs).
+#### Fixed
+- `LegacyRecipes.addRecipe`: 1.7-style sloppy shaped recipes (undefined pattern chars = empty slot, unused/null keys) no longer crash on 1.12.
+
+### 1.37.0
+#### Added
+- `OriginalModAssets.mapDomain(portDomain, originalDomain)`: serve an original jar domain under the port's own modid (the original domain is no longer exposed, so it cannot clash with the real mod).
+
+### 1.25.0 – 1.35.0
+- **1.35.0** – `ArchaicPackInstaller`: resource packs added late are still loaded; translations of mods without `pack.mcmeta` work.
+- **1.34.0** – `LegacyClassStructure` (replays structure classes straight from the original jar), `LegacyBlocks17`, `LegacyPortalBlock` and `LegacyFrameTeleporter`, `LegacyChunkGenerator`, `LegacyLayerBiomeProvider`, `LegacyCraftingManager` with private large workbenches.
+- **1.33.0** – `LegacyStare`: server-safe "player looks at me" check.
+- **1.32.0** – `LegacyMachineRecipes`, `LegacySpriteRenderer`, `LegacyModelEntityRenderer`.
+- **1.31.0** – `LegacyArrows.aimed`, `LegacyEquipment`, more 1.7 sound names.
+- **1.30.1** – `LegacyPotions`: 1.7/1.8 potion damage values.
+- **1.30.0** – `LegacyExplosionUtil`: parts of the 1.7 explosion for custom and shaped blasts.
+- **1.29.0** – 1.7 old-style mob AI (`EntityAILegacyCreature`), `LegacyCombat`.
+- **1.28.0** – `LegacyFacing`, `LegacyBeamRenderer`.
+- **1.27.0** – `LegacyChargeLayer`, correct arguments for block and item crack particles.
+- **1.26.0** – serving port textures from the original jar's `assets/minecraft` through aliases.
+- **1.25.0** – `GeneratedTexturePack`: textures painted in code.
+
+### 1.24.2
+#### Fixed
+- Villagers walked into door frames and then popped onto the wall top: the 1.24.1 "passed the centre" arrival now only applies to really fast mobs (>0.22 b/t) and never at doors, gates or 1-wide gaps; `SmartGroundNavigator` pop-out ignores doors/gates/fences closing on the mob (only full solid blocks count), searches at most 1 block up and prefers the same level.
+
+### 1.24.1
+#### Fixed
+- `ai.SmartMoveHelper`: walking speed is capped at speed x BASE movement attribute x 1.25 (speed potions/modifiers no longer make mobs run past waypoints and dither), and mobs brake near the target instead of overshooting. Optional absolute cap `setMaxAiSpeed`.
+- `ai.path.PathAgent`: a mob that ran past a cell centre counts as arrived (no turning back); the path index catches up when it is already in the next cell; obstacles are dug only while the mob stands at the move's start/end cell, and it stands still while digging (fast tools no longer break blocks that are not in its way).
+
+### 1.24.0
+#### Added
+- JEI: recipes registered with `LegacyRecipes.addConditionalRecipe` / `addConditionalShapelessRecipe` are hidden while their condition is false (old mods swapped recipes at runtime, e.g. easy/hard variants) - no more two recipes for one item where only one works.
+- `archaic_originals` now also accepts `.pak` files (zip sound packs the original mods downloaded).
+
+### 1.23.2
+#### Fixed
+- `ai.path.PathSearch`: short trips round a long wall (a row of houses with all doors on the far side) no longer end in "no path": the node floor is now 8000 (10000 for goals above), and a search may run 1200 ticks under the shared time budget instead of 400.
+
+### 1.23.1
+#### Fixed
+- VintageFix compatibility: textures served by ArchaicLib resource packs (original-jar assets, 1.8 model converter) are now listed for VintageFix's dynamic texture pass - items/blocks of ported mods are no longer purple-black with VintageFix installed.
+
+### 1.23.0
+#### Fixed
+- `ai.path.PathAgent`: a mob no longer stands forever digging at a block that never goes (dig work per move is limited, then the cell is avoided and the path planned anew), nor pushes for the full move timeout against something the plan did not see (no step closer for 30 ticks: one jump, then replan).
+- Cells that keep failing get dearer each time (40, 160, 640... ticks), so the next plans really go round them instead of back into the same corner.
+- Standing on a slab, the lower half of a stair or a bed: the path is planned from the cell above that block, not from inside it.
+- Paths never dig a block that a torch, lever, button, sign, ladder, trapdoor, door, rail, carpet or a small tile-entity block (mod markers) is fixed to. New `TerrainAssist.supportsSomething(world, pos)`.
+- Goals above the mob get a bigger node budget (4000) so pillars and steps are actually tried before "no path".
+- No cell to plan from for 3 seconds (wedged, hanging): the agent reports FAILED instead of searching forever.
+
+### 1.22.0
+#### Added
+- `world.ChunkBlast`: huge spherical explosions without freezing the server - carved chunk by chunk (nearest first) under a per-tick time budget, so it spreads as a visible shock wave. Whole sections are dropped at once, edge sections cleared without neighbour updates; liquids and tile entities go too, bedrock-hard blocks optionally kept; saved-but-unloaded chunks are loaded from disk and wiped (never generated); entities in the volume go to a callback; wave-front particles for nearby players.
+
+### 1.21.0
+#### Added
+- `ai.path`: a path planner and follower for ground mobs that dig and build (the approach of Baritone, written anew for 1.12):
+  - `PathSearch`: incremental A* over moves (walk, diagonal without corner clipping, jump up, step down, fall, ladders, water surface, dig down, pillar up). Costs are in ticks, so a block's real dig time competes with walking around it. Doors and gates are passed square-on only. Never loads chunks. All searches share a 3 ms per tick budget. Far goals get the best partial path and the next piece from its end; a near goal that is walled in gets "no path", not a walk into the nearest corner.
+  - `PathAgent`: walks the path cell centre to cell centre, digs and places through `Hooks`, re-checks the next moves against the world, replans when pushed off or blocked, and makes a cell that keeps failing expensive for a while.
+  - `PathRules` (what the mob may break or place, penalties: farmland, crops, tree tops), `Goal.near/at`, `CellCache`, `PathCosts`.
+#### Changed
+- `ai.SmartGroundNavigator`: own path following - doors, gates, trapdoors and one-wide gaps are entered square-on (the mob lines up with the cell centre first, no shortcut past or diagonally into them); shortcuts must be clear along both body edges, not only the centre line. Fixes mobs wedged in door frames and on corners.
+#### Added
+- `SmartGroundNavigator.isPassageBlock`, `TerrainAssist.isHarmlessPlacement(world, pos[, checkFloor])`: no helper blocks near doors/gates/ladders/beds/stairs/paths/farmland or on non-natural floors.
+
+### 1.20.0
+#### Added
+- `client.texture.CompositeTexture`: runtime texture built from another (e.g. another mod's) texture - bigger canvas, copy/recolor regions and `box(...)` that paints a full ModelBox UV layout sampled from a base region (saturation/brightness/noise, shaded faces, outlined edges). Lets a port add bones to a foreign model without shipping images; rebuilt on resource reload, HD-pack aware.
+- `client.model.ModelAnim`: procedural animation helpers (ease/window/pulse, attack wind-up/strike/recover weights, additive and mirrored rotations).
+- `client.model.ScalableModelRenderer`: ModelRenderer with its own scale around its pivot.
+
+### 1.18.0
+#### Added
+- `structure.Blueprint`: buildings in the vanilla structure template format (structure block `.nbt`): read/write, capture from the world, `Placement` (rotation + mirror like vanilla templates, "in front of an anchor" placement, ground layer), optional `archaicFront`/`archaicGround` keys.
+- `structure.BlockItems`: survival building rules per block state - item it takes (double slabs, buckets, seeds, dirt for grass/farmland), lenient "already built" matching, build phase (solid / attached / liquid), companion placement (doors, beds, tall plants).
+- `BlockItems.isFarmCrop`, `placedState` (dirt for farmland/path/grass), `isSource`, `isInfiniteWater`; `Blueprint.Entry` constructor is public.
+- `client.GhostBlockRenderer`: see-through hologram of blocks baked into a display list (blueprint projections).
+
+### 1.17.0
+#### Added
+- `world.ToolChoice`: best tool from a bag for a block (drops first, then speed), `isShovelBlock`, effective dig speed.
+- `ai.TerrainAssist.sightBlocker(mob, pos)`: first block between the mob's eyes and a target block (dig-through for ore behind a wall).
+
+### 1.16.0
+#### Fixed
+- Item models of normal 1.12 mods were rendered through the 1.8 legacy engine when the mod jar has no `pack.mcmeta` (blocks on the ground too big, swords/buckets wrong in hand).
+- 1.7 `IItemRenderer` items (scythes, portal guns, other 3D items) now use the exact 1.7.10 transforms in first person, third person, GUI and on the ground, including the non-helper equipped path; the holder entity is passed to renderers again. Left hand is a mirror of the right.
+
+### 1.15.0
+#### Added
+- `ai.SmartMoveHelper`: move helper that jumps when a step-up is blocked (vanilla never jumps with stepHeight 1), no spinning around a target straight above/below, paddles against water currents.
+- `ai.TerrainAssist`: plans one block action (break / place step / bridge / pillar) to get a stuck ground mob toward its target; `isNaturalTerrain` filter for world-generated blocks.
+
+### 1.14.0
+Big update since 1.5.1 (everything below is now available to ports).
+
+#### Added
+- **1.14.0** - `LegacyWorld` / `LegacyMOP` (1.7 world and ray-trace calls), `LegacyTileEntity`, `LegacyItem`, `LegacyEntityHelper` (look vector, riders, death sounds), `LegacyRenderBlocks`, conditional recipes, held-item renderers (3D model only in hand).
+- **1.13.0** - `LegacyMetaBlock` (raw 0..15 metadata blocks with per-meta bounds), `LegacyTechneTESR`, `LegacyBiomes` (server-safe biome names).
+- **1.12.0** - `LegacyFluids` and `LegacyBucketHandler` (1.7 fluids and buckets).
+- **1.11.0** - legacy particle names, chat broadcast, numeric block ids + meta, server-safe reading of original-mod data files; more 1.7 sound names.
+- **1.10.0** - automatic SoundEvent registration from sounds.json, legacy spawn helpers, generic textured living renderer, spawn eggs in the entity registry helper.
+- **1.9.0** - `DigSafety` for digging NPCs (liquids, lava, safe standing spots, quench, harvest check).
+- **1.8.0** / **1.7.0** - `RecipeGrid` (real crafting with remaining items), ghost recipe grid + JEI/HEI transfer.
+- **1.6.0** - smart ground navigator (doors, fence gates, leaves, stuck watchdog).
+
+#### Fixed
+- 1.7 item renderers now face the right way in the inventory (yaw 225 -> -45).
+
+### 1.0.0 – 1.5.1
+First releases:
+- **1.4.0** – original-mod assets (`OriginalModAssets`, folder `archaic_originals`).
+- **1.3.0** – 1.8.9 model and render engine, legacy fireball NBT fix.
+- **1.2.0** – `IArchaicRenderBlock`: 1.7 render types, bounds, rotation and tint.
+- **1.0.0** – the library: 1.7.10 block, item, renderer, icon and packet API.
