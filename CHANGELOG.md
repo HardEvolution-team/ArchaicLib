@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.47.67.12
+
+Horror shader:
+
+- Dropped items that glow (torches, glowstone, lava buckets, any block with light) light their surroundings, in the colour of the block. Up to 16 nearest ones; the option for held torches switches both.
+- Leaves flicker much less: their shade no longer changes at random from frame to frame, and their surfaces are found from the block grid instead of the depth of see-through pixels.
+- No more dark patches between many torches: torches are not merged into one lamp in between, and a place can be lit by 64 lamps instead of 16. Where lamps are very dense their reach shrinks smoothly.
+- Blocks are clean: stains, grain and puddles in dry weather are off. The new option "Dirt on blocks" brings them back.
+- Beams and mist are smooth, without grain and dirty clots.
+- Faster: no reflections on dry blocks, unchanged sections of the world are not sent to the graphics card again, changed ones take less time per frame, fewer questions to the driver.
+
 ## 3.47.67.11
 
 Realistic energy engine:

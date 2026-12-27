@@ -48,6 +48,11 @@ public class WorldShaders {
         @Config.RangeDouble(min = 0, max = 2)
         public float detail = 1;
 
+        @Config.LangKey("archaiclib.horror.dirt")
+        @Config.Comment("Stains, grain and dry-weather puddles painted over blocks, 0 = clean textures")
+        @Config.RangeDouble(min = 0, max = 1)
+        public float dirt = 0;
+
         @Config.LangKey("archaiclib.horror.farDetail")
         @Config.Comment({"Far terrain of Hydra Dominatus gets coarser where the haze hides its detail anyway: much faster.",
                 "0 = leave it as Hydra Dominatus is set, higher = coarser"})
@@ -63,7 +68,7 @@ public class WorldShaders {
         public float blood = 1;
 
         @Config.LangKey("archaiclib.horror.heldLight")
-        @Config.Comment("A torch or another glowing block in the hand lights the surroundings")
+        @Config.Comment("Torches and other glowing blocks light the surroundings when held or dropped")
         public boolean heldLight = true;
 
         @Config.LangKey("archaiclib.horror.sharpness")

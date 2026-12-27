@@ -8,7 +8,7 @@ uniform sampler3D volume, noise3;
 uniform usampler3D skips;          // per block, how far a ray may jump from it: LightVolume.jumps
 uniform sampler3D tints;          // per block, square root of: colour of solids, of light behind glass, of lamps; a = brightness of a lamp
 uniform sampler3D lampData;       // two texels per lamp: position, size | colour, range
-uniform usampler3D lampCells;     // up to 16 lamps (index + 1) for every 8x8x8 blocks
+uniform usampler3D lampCells;     // up to 64 lamps (index + 1), strongest first, for every 8x8x8 blocks
 uniform mat4 proj, projInv, view, viewInv, prevProj, prevView;
 uniform vec3 eye, moved;          // moved = camera - previous camera
 uniform vec3 sun, sunColor, skyAmbient, zenith, horizon, duskColor;
@@ -19,6 +19,7 @@ uniform vec4 medium;              // 0 air, 1 water, 2 lava, 3 blind | sky at th
 uniform vec2 pixel;               // 1 / full resolution
 uniform float pace;               // length of this frame, 1 = a sixtieth of a second
 uniform float time, frame, hasSky, flicker, quality, rangeBlocks, hasWater, lampCount, farRange;
+uniform float movers;             // lamps that are no blocks, such as dropped torches: the last 16 places of lampData
 
 const vec3 VOLUME = vec3(256., 128., 256.);
 const ivec3 MASK = ivec3(255, 127, 255);
@@ -97,6 +98,23 @@ bool isGlass(float c) { return c > .55 && c < .75; }      // panes included
 bool isLampOnly(float c) { return c > .05 && c < .1; }    // torches and the like
 vec4 tintAt(ivec3 c) { vec4 t = texelFetch(tints, c & MASK, 0); return vec4(t.rgb * t.rgb, t.a); }
 
+// Normal like normalAt. Leaves are full of holes, normals from their depth jump about with every step of the camera:
+// theirs comes from the side of the block the point lies on.
+vec4 surfaceAt(vec2 t, vec3 v, vec3 delta, out bool leafy) {
+    leafy = false;
+    vec3 p = eye + delta;
+    if (dot(v, v) < 6400. && inVolume(p) > .01) {
+        vec3 f = abs(p - floor(p + .5));
+        float m = min(f.x, min(f.y, f.z));
+        if (m < .012 + .0004 * -v.z) {
+            vec3 on = f.x <= m ? vec3(1., 0., 0.) : f.y <= m ? vec3(0., 1., 0.) : vec3(0., 0., 1.);
+            vec3 n = on * (1. - 2. * step(0., delta));
+            if (isLeaves(codeAt(ivec3(floor(p - n * .5))))) { leafy = true; return vec4(n, 1.); }
+        }
+    }
+    return normalAt(t, v);
+}
+
 // Position of a ray in the voxel grid. A step leaves the block, or the biggest cube around it (4, 8 or 16 blocks
 // wide) that is empty: one fetch tells both what is here and how far to go next.
 const int CASTERS = 0, WATERS = 1, GLASSES = 2;
@@ -137,7 +155,8 @@ bool walk(inout Walk w, vec3 d, int wanted) {
 
 // How much light comes along a ray: nothing through solid blocks, ragged spots through leaves, coloured light
 // through glass. Panes of different colours one after another filter one another.
-vec3 traceLight(vec3 p, vec3 d, float limit, int steps) {
+// spots = 0: leaves let the same share of light through everywhere, without the spots.
+vec3 traceLight(vec3 p, vec3 d, float limit, int steps, float spots) {
     Walk w = startWalk(p, d);
     ivec3 e = ivec3(floor(eye));
     vec3 light = vec3(1.), last = vec3(-1.);
@@ -150,7 +169,7 @@ vec3 traceLight(vec3 p, vec3 d, float limit, int steps) {
         float code = codeAt(w.cell);
         if (isSolid(code)) return vec3(0.);
         if (isLeaves(code)) {
-            light *= hash13(floor((p + d * w.hit) * 5.) + .5) < .52 ? .12 : .92;
+            light *= spots > 0. ? mix(.5, hash13(floor((p + d * w.hit) * 5.) + .5) < .52 ? .12 : .92, spots) : .5;
             if (light.g < .03) return vec3(0.);
         } else if (isGlass(code)) {
             vec3 t = tintAt(w.cell).rgb;
@@ -161,11 +180,13 @@ vec3 traceLight(vec3 p, vec3 d, float limit, int steps) {
     return light;
 }
 
+vec3 traceLight(vec3 p, vec3 d, float limit, int steps) { return traceLight(p, d, limit, steps, 0.); }
+
 // Lamps near a point. Positions repeat every 256 blocks, like the light volume.
 struct Lamp { vec3 to; float size; vec3 color; float range; };
 uint lampIndex(vec3 p, int i) {
     ivec3 c = (ivec3(floor(p)) >> 3) & ivec3(31, 15, 31);
-    return texelFetch(lampCells, ivec3(c.x * 4 + (i & 3), c.y * 4 + (i >> 2), c.z), 0).r;
+    return texelFetch(lampCells, ivec3(c.x * 8 + (i & 7), c.y * 8 + (i >> 3), c.z), 0).r;
 }
 Lamp lampAt(uint id, vec3 p) {
     int k = int(id) - 1;

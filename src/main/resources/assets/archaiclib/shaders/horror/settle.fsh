@@ -18,7 +18,8 @@ void main() {
     sunlight = lamps = way = vec4(0.);
     if (isSky(depth)) { result = vec4(1., dry.x, 60000., dry.y); return; }
     vec3 v = viewPos(uv, depth), delta = toWorld(v);
-    float dist = length(v), faces = facesOf(normalAt(uv, v).xyz);
+    bool leafy;
+    float dist = length(v), faces = facesOf(surfaceAt(uv, v, delta, leafy).xyz);
 
     vec2 f; ivec2 at = tracedAt(f), top = textureSize(source, 0) - 1;
     float total = 0., sure = 0., ao = 0.; vec3 s = vec3(0.), l = vec3(0.), d = vec3(0.);
@@ -39,8 +40,18 @@ void main() {
     vec3 old = previousUv(delta);
     if (old.z > 0. && all(lessThan(abs(old.xy - .5), vec2(.5)))) {
         vec4 h = textureLod(history, old.xy, 0.);
-        float was = length(delta + moved);
-        float same = 1. - smoothstep(.02, .07, abs(h.b - was) / was);
+        float was = length(delta + moved), off = abs(h.b - was) / was;
+        // Between leaves the place itself was often a hole a moment ago: a neighbour does as well.
+        if (leafy && off > .02) {
+            vec2 px = 1. / vec2(textureSize(history, 0)), at1 = old.xy;
+            for (int i = 0; i < 4; i++) {
+                vec2 t = at1 + (i < 2 ? vec2(float(i) * 2. - 1., 0.) : vec2(0., float(i) * 2. - 5.)) * px * 1.5;
+                float o = abs(textureLod(history, t, 0.).b - was) / was;
+                if (o < off) { off = o; old.xy = t; }
+            }
+            h = textureLod(history, old.xy, 0.);
+        }
+        float same = 1. - (leafy ? smoothstep(.05, .20, off) : smoothstep(.02, .07, off));
         result.r = mix(result.r, h.r, (1. - (1. - keep(.9)) * sure) * same);
         sunlight.rgb = mix(sunlight.rgb, textureLod(history1, old.xy, 0.).rgb, (1. - (1. - keep(.9)) * sure) * same);
         lamps.rgb = mix(lamps.rgb, textureLod(history2, old.xy, 0.).rgb, (1. - (1. - keep(.945)) * sure) * same);

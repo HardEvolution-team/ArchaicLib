@@ -1,7 +1,7 @@
 #version 330 compatibility
 #include "horror/common.glsl"
 uniform sampler2D gi, gi1, gi2, gi3, clouds;
-uniform vec4 look;                // surface detail, blood, brightness, damp
+uniform vec4 look;                // surface detail, blood, dirt, damp
 
 float ggx(vec3 n, vec3 v, vec3 l, float rough) {
     vec3 h = normalize(v + l);
@@ -57,7 +57,7 @@ void main() {
     }
     vec3 v = viewPos(uv, depth), delta = toWorld(v), p = eye + delta;
     float dist = length(v);
-    vec4 nw = normalAt(uv, v);
+    bool leafy; vec4 nw = surfaceAt(uv, v, delta, leafy);
     vec3 n = nw.xyz;
 
     // The world was drawn with a half-bright light map; only glowing things go above one half.
@@ -89,7 +89,7 @@ void main() {
     albedo = min(albedo * .82, vec3(.75));
 
     // Pores and grooves from the texture itself.
-    float near = (1. - smoothstep(5., 22., dist)) * look.x * nw.w;
+    float near = leafy ? 0. : (1. - smoothstep(5., 22., dist)) * look.x * nw.w;
     vec3 bumped = n;
     if (near > .01) {
         float k = 1.25;
@@ -98,15 +98,17 @@ void main() {
         vec3 grad = toWorld(vec3(hx, hy, 0.));
         bumped = normalize(n - clamp(grad * 3.2, -.55, .55) * near);
         // Finer grain than a sixteen pixel texture has.
+        if (look.z > .01) {
         vec3 g = p * 3.1;
         vec3 fine = vec3(textureLod(noise3, g, 0.).g, textureLod(noise3, g + .37, 0.).g, textureLod(noise3, g + .71, 0.).g) - .5;
-        float close = near * (1. - smoothstep(3., 11., dist));
+        float close = near * look.z * (1. - smoothstep(3., 11., dist));
         bumped = normalize(bumped + fine * .42 * close);
         albedo *= 1. + (fine.x + .4 * (textureLod(noise3, p * .9, 0.).r - .5)) * .55 * close;
+        }
     }
     // Broad stains break up the tiling.
-    float stain = textureLod(noise3, p / vec3(19., 11., 19.), 0.).r;
-    albedo *= mix(.70, 1.12, smoothstep(.25, .72, stain));
+    float stain = look.z > .01 ? mix(.55, textureLod(noise3, p / vec3(19., 11., 19.), 0.).r, look.z) : .55;
+    albedo *= mix(.96, mix(.70, 1.12, smoothstep(.25, .72, stain)), look.z);
 
     vec2 l = lightAt(p + (nw.w > .5 ? n * .5 : vec3(0., .25, 0.)));
     vec4 g = vec4(0.);
@@ -139,10 +141,10 @@ void main() {
 
     // Damp walls, soaked ground and puddles.
     float exposed = smoothstep(.70, .95, l.x) * hasSky;
-    float soak = clamp(look.w * (.35 + .5 * smoothstep(.4, .7, stain)) + weather.y * exposed, 0., 1.) * (1. - green * .5);
+    float soak = clamp(look.w * (.35 + .5 * smoothstep(.4, .7, stain)) + weather.y * exposed, 0., 1.) * (1. - green * .5) * (leafy ? 0. : 1.);
     float flat1 = smoothstep(.7, .95, n.y) * nw.w * (1. - smoothstep(.02, .3, green));
     float pool = textureLod(noise3, vec3(p.xz / 13., .53), 0.).r * .6 + textureLod(noise3, vec3(p.xz / 4.7, .11), 0.).r * .4;
-    float puddle = flat1 * smoothstep(.60 - .20 * weather.y * exposed, .70 - .16 * weather.y * exposed, pool) * clamp(look.w * .9 + weather.y * exposed, 0., 1.);
+    float puddle = flat1 * smoothstep(.60 - .20 * weather.y * exposed, .70 - .16 * weather.y * exposed, pool) * clamp(look.w * .9 * look.z + weather.y * exposed, 0., 1.);    // dry weather has puddles only with dirt
     float rough = mix(mix(.86, .46, soak), .07, puddle);
     albedo *= 1. - .42 * max(soak, puddle);
     bumped = normalize(mix(bumped, n, puddle));
@@ -164,7 +166,7 @@ void main() {
     vec3 vis = sunVis * mix(smoothstep(.12, .6, l.x), smoothstep(.02, .22, l.x), inside);
     if (gray(vis) > .001) {
         vis *= cloudShade(p);
-        float thin = max(green * (1. - .35 * nw.w), 1. - nw.w);
+        float thin = leafy ? .8 : max(green * (1. - .35 * nw.w), 1. - nw.w);
         float wrap = mix(max(dot(bumped, sun), 0.), .42 + .3 * max(dot(bumped, sun), 0.), thin);
         light += sunColor * vis * wrap;
         light += sunColor * vis * vec3(.85, 1., .35) * green * pow(max(dot(ray, sun), 0.), 5.) * 1.2;
@@ -183,7 +185,7 @@ void main() {
             // A highlight for every lamp; how much of it gets here is known from all of them together.
             vec3 all = vec3(1.e-4), gleam = vec3(0.);
             vec3 at = p + n * .04;
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < 24; i++) {
                 uint id = lampIndex(p, i);
                 if (id == 0u) break;
                 Lamp a = lampAt(id, at);

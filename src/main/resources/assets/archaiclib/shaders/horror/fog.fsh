@@ -26,7 +26,7 @@ void main() {
         vec2 l = lightAt(p);
         vec3 q = p + vec3(time * .55, time * -.05, time * .3);
         vec2 nz = textureLod(noise3, q / vec3(46., 23., 46.), 0.).rg;
-        float bank = smoothstep(.28, .80, nz.r * .7 + nz.g * .3);
+        float bank = mix(.45, smoothstep(.20, .90, nz.r * .7 + nz.g * .3), .35);      // hardly visible banks, no dirty clots
         // Mist lies low outdoors, thin dust hangs indoors.
         float low = exp(-max(p.y - 66., 0.) / 26.);
         float d = mix(.014, (.0028 + .020 * bank * low) * (1. + .9 * weather.x + .5 * weather.w), l.x * hasSky);
@@ -48,13 +48,14 @@ void main() {
             }
             else light += sunColor * phase * l.x * .6;
         }
-        if (l.y > .02) {
-            if (lampCount > .5 && inVolume(p) > .5) {
+        if (l.y > .02 || movers > .5) {
+            if (lampCount + movers > .5 && inVolume(p) > .5) {
                 // One lamp by chance for every step, with its shadows: light falls out of windows as beams.
                 vec3 glow = vec3(0.), power = vec3(0.); Lamp one; float total = 0.;
-                float pick = hash12(gl_FragCoord.xy + float(i) * 7.7 + frame * 1.37);
-                for (int k = 0; k < 16; k++) {
-                    uint id = lampIndex(p, k);
+                float pick = fract(rnd * 5. + float(i) * .618034);
+                int extra = int(movers);
+                for (int k = 0; k < 20 + extra; k++) {
+                    uint id = k < extra ? uint(4081 + k) : lampIndex(p, k - extra);
                     if (id == 0u) break;
                     Lamp a = lampAt(id, p);
                     vec3 e = lampPower(a);

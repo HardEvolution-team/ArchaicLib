@@ -26,14 +26,17 @@ import static org.lwjgl.opengl.GL11.*;
 /**
  * The world around the camera as a 256x128x256 3D texture, one texel per block: r = solid, g = sky light,
  * b = block light, a = kind of block ({@link BlockPaint}); a second one of the same shape holds colours. Addressed modulo its size, so walking only refills the sections that
- * come into range. Shaders trace shadows and read light from it. At most {@link #BUDGET} ns are spent per frame.
+ * come into range. Shaders trace shadows and read light from it. At most {@link #BUDGET} ns are spent per
+ * frame on new sections and {@link #UPKEEP} on changed ones.
  */
 final class LightVolume implements IWorldEventListener {
     private static final int W = 16, H = 8, SLOTS = W * H * W;
-    private static final long BUDGET = 2_000_000L;
+    private static final long BUDGET = 2_000_000L, UPKEEP = 700_000L;
     private static final byte FULL_LIGHT = (byte) 255;
-    /** Above this many lamps in a section, lamps of the same kind are merged into bigger ones. */
-    private static final int MANY = 24;
+    /** Above this many lamps in a section, whole blocks (lava) and small lamps (torches) of a kind are merged into bigger ones. */
+    private static final int MANY = 24, MANY_SMALL = 200;
+    /** Sections nearer than this (index in {@link #order}) are kept up to date every frame, others every eighth. */
+    private static final int CLOSE = 250;
 
     private final int[] sx = new int[SLOTS], sy = new int[SLOTS], sz = new int[SLOTS];
     /** 0 = needs filling, 1 = filled, 2 = its chunk was not loaded yet */
@@ -48,10 +51,12 @@ final class LightVolume implements IWorldEventListener {
     private boolean lampsChanged;
     private int gridX, gridY, gridZ;
     private WorldClient world;
-    private final ByteBuffer flags = BufferUtils.createByteBuffer(4);
     private final ByteBuffer jumps = BufferUtils.createByteBuffer(4096);
     private final byte[] kinds = new byte[4096];
-    private int texture, tints, sections, skips, refresh, waterSections;
+    /** Check sum of what the textures hold for every slot. */
+    private final long[] sums = new long[SLOTS];
+    private final java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+    private int texture, tints, skips, refresh, waterSections;
 
     LightVolume() {
         order = new int[SLOTS][];
@@ -71,6 +76,8 @@ final class LightVolume implements IWorldEventListener {
         glBindTexture(GL12.GL_TEXTURE_3D, tints);
         grid.bind(dataUnit, cellUnit);
     }
+
+    void movers(int dataUnit, float[] list, int n) { grid.movers(dataUnit, list, n); }
 
     void bindSkips(int unit) {
         GL13.glActiveTexture(unit);
@@ -109,18 +116,6 @@ final class LightVolume implements IWorldEventListener {
         jumps.flip();
     }
 
-    void bindSections(int unit) {
-        GL13.glActiveTexture(unit);
-        boolean create = sections == 0;
-        if (create) sections = glGenTextures();
-        glBindTexture(GL12.GL_TEXTURE_3D, sections);
-        if (!create) return;
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL12.GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL_RGBA8, W, H, W, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                BufferUtils.createByteBuffer(SLOTS * 4));
-    }
-
     boolean hasWater() { return waterSections > 0; }
 
     /** The caller has saved the texture bindings and unbound the unpack buffer. */
@@ -140,18 +135,19 @@ final class LightVolume implements IWorldEventListener {
         int cx = MathHelper.floor(x + 8) >> 4, cy = MathHelper.floor(y + 8) >> 4, cz = MathHelper.floor(z + 8) >> 4;
         refresh = (refresh + 1) % SLOTS;
         boolean retry = refresh % 20 == 0;
-        long end = System.nanoTime() + BUDGET;
+        long start = System.nanoTime();
         for (int i = 0; i < SLOTS; i++) {
             int[] o = order[i];
             int ax = cx + o[0], ay = cy + o[1], az = cz + o[2], slot = slot(ax, ay, az);
             boolean same = sx[slot] == ax && sy[slot] == ay && sz[slot] == az;
             if (same && status[slot] == 1 && i != refresh) continue;
             if (same && status[slot] == 2 && !retry) continue;
+            if (same && status[slot] == 0 && i > CLOSE && (slot + refresh & 7) != 0) continue;
             sx[slot] = ax;
             sy[slot] = ay;
             sz[slot] = az;
             fill(slot, ax, ay, az);
-            if (System.nanoTime() > end) break;
+            if (System.nanoTime() - start > (same ? UPKEEP : BUDGET)) break;
         }
         if ((lampsChanged || cx != gridX || cy != gridY || cz != gridZ) && !grid.busy()) {
             lampsChanged = false;
@@ -190,6 +186,7 @@ final class LightVolume implements IWorldEventListener {
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8UI, 256, 128, 256, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, empty);
         glBindTexture(GL12.GL_TEXTURE_3D, texture);
         Arrays.fill(status, (byte) 0);
+        Arrays.fill(sums, 0);
     }
 
     private static byte root(float c) { return (byte) (int) (Math.sqrt(Math.max(0, Math.min(1, c))) * 255 + .5); }
@@ -199,7 +196,7 @@ final class LightVolume implements IWorldEventListener {
         colors.clear();
         int shining = 0;
         Arrays.fill(kinds, (byte) 0);
-        boolean sky = world.provider.hasSkyLight(), wet = false, glass = false, solid = false;
+        boolean sky = world.provider.hasSkyLight(), wet = false, glass = false;
         Chunk chunk = world.getChunkProvider().getLoadedChunk(ax, az);
         status[slot] = (byte) (chunk == null ? 2 : 1);
         if (chunk == null || ay < 0 || ay > 15) {
@@ -233,7 +230,6 @@ final class LightVolume implements IWorldEventListener {
                 int kind = p.kind;
                 wet |= kind == BlockPaint.WATER;
                 glass |= kind == BlockPaint.GLASS;
-                solid |= kind != 0 && kind != BlockPaint.WATER;
                 kinds[z << 8 | y << 4 | x] = (byte) (kind == 0 ? 0 : kind == BlockPaint.WATER ? WET : kind == BlockPaint.GLASS ? CASTER | GLASS : CASTER);
                 if (p.level > 1) {
                     found[z << 8 | y << 4 | x] = p;
@@ -254,6 +250,9 @@ final class LightVolume implements IWorldEventListener {
         water[slot] = wet || glass;
         cells.flip();
         colors.flip();
+        long sum = sum(cells) << 32 | sum(colors);
+        if (sum == sums[slot]) return;
+        sums[slot] = sum;
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
                 16, 16, 16, GL_RGBA, GL_UNSIGNED_BYTE, cells);
         glBindTexture(GL12.GL_TEXTURE_3D, tints);
@@ -263,23 +262,30 @@ final class LightVolume implements IWorldEventListener {
         glBindTexture(GL12.GL_TEXTURE_3D, skips);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
                 16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, jumps);
-        flags.clear();
-        flags.put((byte) (wet ? 255 : 0)).put((byte) (solid ? 255 : 0)).put((byte) (glass ? 255 : 0)).put((byte) 0).flip();
-        glBindTexture(GL12.GL_TEXTURE_3D, sections);
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, ax & W - 1, ay & H - 1, az & W - 1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, flags);
         glBindTexture(GL12.GL_TEXTURE_3D, texture);
+    }
+
+    private long sum(ByteBuffer b) {
+        crc.reset();
+        crc.update(b);
+        b.rewind();
+        return crc.getValue();
     }
 
     /** Lamps of the section in {@link #found}, which is emptied. Lamps walled in on all sides are left out. */
     private float[] lamps(int shining, int x0, int y0, int z0) {
-        int n = 0;
+        int n = 0, big = 0;
+        for (BlockPaint.Paint p : found) if (p != null && p.size > .5f) big++;
+        boolean manyBig = big > MANY, manySmall = shining - big > MANY_SMALL;
         float[] out = new float[shining * LampGrid.STRIDE];
         for (int at = 0; at < 4096; at++) {
             BlockPaint.Paint p = found[at];
-            if (p == null || shining > MANY && at != first(at, p)) continue;
+            if (p == null) continue;
+            boolean merge = p.size > .5f ? manyBig : manySmall;
+            if (merge && at != first(at, p)) continue;
             int count = 1;
             float x = at & 15, y = at >> 4 & 15, z = at >> 8;
-            if (shining > MANY) { // the 4x4x4 group: its open lamps become one
+            if (merge) { // the 4x4x4 group: its open lamps become one
                 int gx = at & 12, gy = at >> 4 & 12, gz = at >> 8 & 12;
                 x = y = z = count = 0;
                 for (int i = 0; i < 64; i++) {
@@ -333,10 +339,9 @@ final class LightVolume implements IWorldEventListener {
         if (world != null) world.removeEventListener(this);
         world = null;
         if (texture != 0) glDeleteTextures(texture);
-        if (sections != 0) glDeleteTextures(sections);
         if (tints != 0) glDeleteTextures(tints);
         if (skips != 0) glDeleteTextures(skips);
-        texture = sections = tints = skips = 0;
+        texture = tints = skips = 0;
         grid.delete();
         paint.clear();
         Arrays.fill(lamps, null);

@@ -16,13 +16,16 @@ import java.util.concurrent.Executors;
 import static org.lwjgl.opengl.GL11.*;
 
 /**
- * Lamps around the camera for the shaders: a list of up to {@link #MAX} and, for every 8x8x8 blocks, the 16 that light
+ * Lamps around the camera for the shaders: a list of up to {@link #MAX} and, for every 8x8x8 blocks, the 64 that light
  * it most. Sorted on a thread of its own, the render thread only uploads finished lists.
  */
 final class LampGrid {
     /** Floats per lamp: position, size, colour times brightness, range. */
     static final int STRIDE = 8;
-    private static final int MAX = 4096, CX = 32, CY = 16, CZ = 32, PER = 16;
+    private static final int SIZE = 4096, CX = 32, CY = 16, CZ = 32, PER = 64;
+    /** Lamps that move, such as dropped torches: their places are the last of the list and belong to no cell. */
+    static final int MOVERS = 16;
+    private static final int MAX = SIZE - MOVERS;
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ArchaicLib lamps");
@@ -64,7 +67,8 @@ final class LampGrid {
             all.sort(Comparator.comparingDouble(l -> sq(l[0] - x0) + sq(l[1] - y0) + sq(l[2] - z0)));
             all = all.subList(0, MAX);
         }
-        FloatBuffer data = BufferUtils.createFloatBuffer(MAX * 8);
+        if (all.size() > CROWD) all = thinned(all);
+        FloatBuffer data = BufferUtils.createFloatBuffer(SIZE * 8);
         int[] ids = new int[CX * CY * CZ * PER];
         float[] weights = new float[ids.length];
         int minX = (x0 >> 3) - CX / 2, minY = (y0 >> 3) - CY / 2, minZ = (z0 >> 3) - CZ / 2, n = 0;
@@ -87,19 +91,65 @@ final class LampGrid {
                         }
                     }
         }
-        data.position(0).limit(MAX * 8);
-        // A cell is 4x4 texels, its lamps come first and empty places last.
+        data.position(0).limit(SIZE * 8);
+        // A cell is 8x8 texels, its lamps come first, the strongest ones ahead, and empty places last.
         ShortBuffer out = BufferUtils.createShortBuffer(ids.length);
         for (int c = 0; c < CX * CY * CZ; c++) {
-            int x = c % CX, y = c / CX % CY, z = c / CX / CY, k = 0;
-            for (int i = 0; i < PER; i++) {
-                int id = ids[c * PER + i];
+            int x = c % CX, y = c / CX % CY, z = c / CX / CY, from = c * PER;
+            for (int i = from + 1; i < from + PER; i++) {
+                float w = weights[i];
+                int id = ids[i], j = i - 1;
                 if (id == 0) continue;
-                out.put((z * CY * 4 + y * 4 + (k >> 2)) * CX * 4 + x * 4 + (k & 3), (short) id);
-                k++;
+                for (; j >= from && weights[j] < w; j--) {
+                    weights[j + 1] = weights[j];
+                    ids[j + 1] = ids[j];
+                }
+                weights[j + 1] = w;
+                ids[j + 1] = id;
             }
+            for (int k = 0; k < PER && ids[from + k] != 0; k++)
+                out.put((z * CY * 8 + y * 8 + (k >> 3)) * CX * 8 + x * 8 + (k & 7), (short) ids[from + k]);
         }
         return new Built(gen, n, data, out);
+    }
+
+    private static final int CROWD = 56;
+
+    /**
+     * Where lamps are so dense that a cell could not hold all in reach, each one reaches less far. Its light then fades
+     * to nothing before the cell has to leave it out, else there would be dark squares.
+     */
+    private static List<float[]> thinned(List<float[]> all) {
+        List<float[]> out = new ArrayList<>(all.size());
+        int[] near = new int[64];
+        for (float[] l : all) {
+            Arrays.fill(near, 0);
+            double most = l[7] + 5;
+            for (float[] o : all) {
+                double d = sq(l[0] - o[0]) + sq(l[1] - o[1]) + sq(l[2] - o[2]);
+                if (d < most * most) near[Math.min(63, (int) (Math.sqrt(d) * 2))]++;
+            }
+            int sum = 0, r = 0;
+            while (r < 64 && sum + near[r] <= CROWD) sum += near[r++];
+            if (r < 64) (l = l.clone())[7] = Math.max(5, Math.min(l[7], r * .5f - 5));
+            out.add(l);
+        }
+        return out;
+    }
+
+    private final FloatBuffer moving = BufferUtils.createFloatBuffer(MOVERS * 8);
+
+    /** Places the moving lamps; {@link #bind} was called before. */
+    void movers(int dataUnit, float[] list, int n) {
+        if (n == 0) return;
+        moving.clear();
+        for (int i = 0; i < n * STRIDE; i += STRIDE) {
+            moving.put((float) (list[i] - Math.floor(list[i] / 256) * 256)).put(list[i + 1]).put((float) (list[i + 2] - Math.floor(list[i + 2] / 256) * 256));
+            moving.put(list, i + 3, 5);
+        }
+        moving.flip();
+        org.lwjgl.opengl.GL13.glActiveTexture(dataUnit);
+        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (MAX & 63) * 2, MAX >> 6, 0, n * 2, 1, 1, GL_RGBA, GL_FLOAT, moving);
     }
 
     private static double sq(double a) { return a * a; }
@@ -113,20 +163,20 @@ final class LampGrid {
         org.lwjgl.opengl.GL13.glActiveTexture(dataUnit);
         if (lamps == 0) {
             lamps = texture();
-            GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA32F, 128, MAX / 64, 1, 0, GL_RGBA, GL_FLOAT, BufferUtils.createFloatBuffer(MAX * 8));
+            GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA32F, 128, SIZE / 64, 1, 0, GL_RGBA, GL_FLOAT, BufferUtils.createFloatBuffer(SIZE * 8));
         }
         glBindTexture(GL12.GL_TEXTURE_3D, lamps);
         boolean fits = now != null && now.generation == generation;
-        if (fits) GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, 128, MAX / 64, 1, GL_RGBA, GL_FLOAT, now.lamps);
+        if (fits) GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, 128, SIZE / 64, 1, GL_RGBA, GL_FLOAT, now.lamps);
         org.lwjgl.opengl.GL13.glActiveTexture(cellUnit);
         if (cells == 0) {
             cells = texture();
-            GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R16UI, CX * 4, CY * 4, CZ, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT,
+            GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R16UI, CX * 8, CY * 8, CZ, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT,
                     BufferUtils.createShortBuffer(CX * CY * CZ * PER));
         }
         glBindTexture(GL12.GL_TEXTURE_3D, cells);
         if (fits) {
-            GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, CX * 4, CY * 4, CZ, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT, now.cells);
+            GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, CX * 8, CY * 8, CZ, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT, now.cells);
             count = now.count;
         }
     }

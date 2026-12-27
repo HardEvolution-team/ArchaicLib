@@ -60,6 +60,9 @@ public final class HorrorPass {
     private static final ShaderProgram[] ALL = {distance, gi, blur, fog, clouds, light, composite, down, up, exposure, grade, lens, settle, gloss, softFog, softClouds, softGloss};
     private static final int BLOOM = 6, UNITS = 20, LIGHTS = 4;
 
+    /** Units that hold 3D textures, the others hold flat ones. */
+    private static final int VOLUMES = 1 << 2 | 1 << 3 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 13;
+
     private static final IntBuffer viewport = BufferUtils.createIntBuffer(16);
     private static final FloatBuffer floats = BufferUtils.createFloatBuffer(16);
     private static final ByteBuffer lightPixels = BufferUtils.createByteBuffer(256 * 4);
@@ -221,8 +224,9 @@ public final class HorrorPass {
             for (int i = 0; i < UNITS; i++) {
                 GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
                 samplers[i] = glGetInteger(GL33.GL_SAMPLER_BINDING);
-                flat[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
-                solid[i] = glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
+                // Every question to the driver makes it wait: only what this pipeline changes is asked for.
+                if ((VOLUMES >> i & 1) != 0) solid[i] = glGetInteger(GL12.GL_TEXTURE_BINDING_3D);
+                else flat[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
                 if (samplers[i] != 0) GL33.glBindSampler(i, 0);
             }
             GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
@@ -243,8 +247,8 @@ public final class HorrorPass {
             glPopAttrib();
             for (int i = 0; i < UNITS; i++) {
                 GL13.glActiveTexture(GL13.GL_TEXTURE0 + i);
-                glBindTexture(GL_TEXTURE_2D, flat[i]);
-                glBindTexture(GL12.GL_TEXTURE_3D, solid[i]);
+                if ((VOLUMES >> i & 1) != 0) glBindTexture(GL12.GL_TEXTURE_3D, solid[i]);
+                else glBindTexture(GL_TEXTURE_2D, flat[i]);
                 if (samplers[i] != 0 || i < 2) GL33.glBindSampler(i, samplers[i]);
             }
             GL13.glActiveTexture(active);
@@ -402,6 +406,47 @@ public final class HorrorPass {
         return f;
     }
 
+    private static final float[] movers = new float[LampGrid.MOVERS * LampGrid.STRIDE];
+    private static final double[] moverDistance = new double[LampGrid.MOVERS];
+    private static int moverCount;
+
+    /** The nearest dropped items that glow, in the shape of lamps. */
+    private static int findMovers(World world, float partial) {
+        int n = 0;
+        for (Entity e : world.loadedEntityList) {
+            if (!(e instanceof net.minecraft.entity.item.EntityItem item) || e.isDead) continue;
+            double x = e.lastTickPosX + (e.posX - e.lastTickPosX) * partial, y = e.lastTickPosY + (e.posY - e.lastTickPosY) * partial,
+                    z = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partial;
+            double d = (x - camX) * (x - camX) + (y - camY) * (y - camY) + (z - camZ) * (z - camZ);
+            if (d > 72 * 72) continue;
+            ItemStack stack = item.getItem();
+            float level = heldLight(stack);
+            if (level <= 0) continue;
+            int at = n;
+            if (n == LampGrid.MOVERS) {
+                at = 0;
+                for (int i = 1; i < n; i++) if (moverDistance[i] > moverDistance[at]) at = i;
+                if (moverDistance[at] <= d) continue;
+            } else n++;
+            moverDistance[at] = d;
+            Block b = Block.getBlockFromItem(stack.getItem());
+            BlockPaint.Paint p = volume.paint().of(b == Blocks.AIR ? Blocks.LAVA.getDefaultState() : b.getDefaultState());
+            // Fades out where the search ends.
+            float power = 7.5f * level * level * (1 - smooth(56, 72, (float) Math.sqrt(d)))
+                    / (float) Math.sqrt(.25f + .75f * (.30f * p.r + .59f * p.g + .11f * p.b));
+            int k = at * LampGrid.STRIDE;
+            movers[k] = (float) (x - Math.floor(x / 4096) * 4096);
+            movers[k + 1] = (float) y + .3f;
+            movers[k + 2] = (float) (z - Math.floor(z / 4096) * 4096);
+            movers[k + 3] = .3f;
+            movers[k + 4] = p.r * power;
+            movers[k + 5] = p.g * power;
+            movers[k + 6] = p.b * power;
+            movers[k + 7] = level * 15 + 2;
+        }
+        return n;
+    }
+
     private static float heldLight(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         if (stack.getItem() == Items.LAVA_BUCKET) return 1;
@@ -468,7 +513,6 @@ public final class HorrorPass {
         p.set1i("depthMap", 1);
         p.set1i("volume", 2);
         p.set1i("noise3", 3);
-        p.set1i("sections", 6);
         p.set1i("tints", 7);
         p.set1i("lampData", 8);
         p.set1i("lampCells", 9);
@@ -477,6 +521,7 @@ public final class HorrorPass {
         p.set2f("part", turn == 1 || turn == 2 ? 1 : 0, turn & 1);
         p.set1f("pace", Math.max(.05f, Math.min(1, f.delta * 60)));
         p.set1f("lampCount", volume.lampCount());
+        p.set1f("movers", moverCount);
         p.set1f("farRange", f.farRange);
         p.setMatrix4("proj", f.proj);
         p.setMatrix4("projInv", f.projInv);
@@ -552,10 +597,9 @@ public final class HorrorPass {
         glBindTexture(GL12.GL_TEXTURE_3D, noise);
         GL13.glActiveTexture(GL13.GL_TEXTURE2);
         clock("volume");
-        volume.bindSections(GL13.GL_TEXTURE6);
-        GL13.glActiveTexture(GL13.GL_TEXTURE2);
         volume.update(mc.world, camX, camY, camZ);
         volume.bindColors(GL13.GL_TEXTURE7, GL13.GL_TEXTURE8, GL13.GL_TEXTURE9);
+        volume.movers(GL13.GL_TEXTURE8, movers, moverCount = cfg.heldLight ? findMovers(mc.world, partial) : 0);
         volume.bindSkips(GL13.GL_TEXTURE13);
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
         GL20.glDrawBuffers(oneBuffer);
@@ -614,7 +658,7 @@ public final class HorrorPass {
         use(light, f, lit);
         inputs(light, "gi", giMap[now]);
         input(light, "clouds", 5, cloudMap[now].id);
-        light.set4f("look", cfg.detail, cfg.blood, 1, cfg.damp);
+        light.set4f("look", cfg.detail, cfg.blood, cfg.dirt, cfg.damp);
         quad();
         if (cfg.reflections > .01f) {
             use(gloss, f, glossTrace);

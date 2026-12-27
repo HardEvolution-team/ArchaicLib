@@ -28,9 +28,18 @@ void main() {
 #else
     float near1 = dist, slack = .015;
 #endif
+#if KIND == 0
+    // Fog has no detail of its own, but a lot of noise: a wider and softer filter.
+    ivec2 mid = ivec2(floor(f + .5));
+    for (int i = 0; i < 9; i++) {
+        ivec2 o = ivec2(i % 3, i / 3) - 1 + mid, t = clamp(at + o, ivec2(0), top);
+        vec2 away = vec2(o) - f;
+        float share = exp(-dot(away, away) * .8) * .4;
+#else
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1), t = clamp(at + o, ivec2(0), top);
         float share = (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y) + .001;
+#endif
         float z = textureLod(depthMap, (vec2(t) * 2. + part + .5) / size, 0.).r;
         z = isSky(z) ? 3000. : length(viewPos((vec2(t) * 2. + part + .5) / size, z));
 #if KIND == 0
@@ -45,11 +54,14 @@ void main() {
     }
     vec4 now = sum / total;
     float sure = clamp(total, 0., 1.) * (f.x + f.y < .1 ? 1.6 : .8);
+#if KIND == 0
+    sure = 1.;
+#endif
     vec3 old = previousUv(ray * far1);
     if (settled > .5 && old.z > 0. && all(lessThan(abs(old.xy - .5), vec2(.5)))) {
         vec4 h = textureLod(history, old.xy, 0.);
 #if KIND == 0
-        now = mix(now, h, (1. - (1. - keep(.86)) * sure) * (1. - smoothstep(.06, .35, abs(h.a - now.a))));
+        now = mix(now, h, (1. - (1. - keep(.92)) * sure) * (1. - smoothstep(.06, .35, abs(h.a - now.a))));
 #elif KIND == 1
         if (weather.z < .01) now = mix(now, h, 1. - (1. - keep(.90)) * sure);
 #else

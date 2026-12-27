@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.67.11 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.47.67.12 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.67.11`:
+`major.backport.port.haev`, for example `3.47.67.12`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,17 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.47.67.12
+
+Horror shader:
+
+- Dropped items that glow (torches, glowstone, lava buckets, any block with light) light their surroundings, in the colour of the block. Up to 16 nearest ones; the option for held torches switches both.
+- Leaves flicker much less: their shade no longer changes at random from frame to frame, and their surfaces are found from the block grid instead of the depth of see-through pixels.
+- No more dark patches between many torches: torches are not merged into one lamp in between, and a place can be lit by 64 lamps instead of 16. Where lamps are very dense their reach shrinks smoothly.
+- Blocks are clean: stains, grain and puddles in dry weather are off. The new option "Dirt on blocks" brings them back.
+- Beams and mist are smooth, without grain and dirty clots.
+- Faster: no reflections on dry blocks, unchanged sections of the world are not sent to the graphics card again, changed ones take less time per frame, fewer questions to the driver.
 
 ### 3.47.67.11
 #### Added

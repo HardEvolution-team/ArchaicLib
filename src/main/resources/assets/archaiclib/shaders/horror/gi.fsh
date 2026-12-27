@@ -26,6 +26,8 @@ float contact(vec3 v, vec3 nv, vec3 dir, float len, float dist, float rnd, int c
 }
 vec3 oneLamp(uint id, vec3 p, vec3 n, float flat1, vec3 v, vec3 nv, float dist, vec3 rnd, bool close, int steps, inout vec3 from) {
     Lamp l = lampAt(id, p);
+    bool mover = id > 4080u;
+    if (mover && dot(l.to, l.to) < .16) return lampPower(l) * .5;    // the glowing item itself
     vec3 power = lampPower(l);
     vec3 to = l.to + (rnd - .5) * l.size * .7;
     float d = max(length(to), 1.e-3);
@@ -33,7 +35,7 @@ vec3 oneLamp(uint id, vec3 p, vec3 n, float flat1, vec3 v, vec3 nv, float dist, 
     vec3 e = power * mix(.6, max(dot(n, dir), 0.), flat1);
     if (gray(e) < 1.e-5) return vec3(0.);
     e *= traceLight(p + n * .04, dir, d - l.size, steps);
-    if (close && gray(e) > .002) e *= contact(v, nv, toView(dir), min(d * .8, .7 + dist * .02), dist, rnd.x, 8);
+    if (close && !mover && gray(e) > .002) e *= contact(v, nv, toView(dir), min(d * .8, .7 + dist * .02), dist, rnd.x, 8);
     from += dir * gray(e);
     return e;
 }
@@ -44,12 +46,12 @@ void main() {
     sunlight = lamps = way = vec4(0.);
     if (isSky(depth)) { result = vec4(1., 1., 60000., 1.); return; }
     vec3 v = viewPos(uv, depth), delta = toWorld(v);
-    vec4 nw = normalAt(uv, v);
+    bool leafy; vec4 nw = surfaceAt(uv, v, delta, leafy);
     vec3 n = nw.xyz, nv = toView(n), p = eye + delta;
     float dist = length(v), rnd = dither();
     float radius = 1.15, occ = 0.;
     float screen = min(radius * proj[1][1] * .5 / max(-v.z, .3), .22);
-    int count = dist > 420. ? 0 : 8 + int(quality) * 4;    // far terrain: smaller than a pixel
+    int count = dist > 420. || leafy ? 0 : 8 + int(quality) * 4;    // far terrain: smaller than a pixel
     for (int i = 0; i < count; i++) {
         float a = (float(i) + rnd) / float(count), ang = a * 6.2831853 * 5. + rnd * 6.2831853;
         vec2 t = uv + vec2(cos(ang) * pixel.x / pixel.y, sin(ang)) * a * screen;
@@ -59,6 +61,7 @@ void main() {
         occ += f * max(dot(s, nv) - .012 - dist * .0012, 0.) / sqrt(dd + 1.e-4);
     }
     float ao = pow(clamp(1. - occ / float(max(count, 1)) * 2.3, 0., 1.), 1.35);
+    if (leafy) ao = .8;
 
     vec3 light = vec3(0.);
     if (hasSky > .5 && sun.y > .01) {
@@ -70,8 +73,8 @@ void main() {
                 float an = rnd * 6.2831853, rr = sqrt(fract(rnd * 7.31)) * .022;
                 vec3 side = normalize(cross(sun, vec3(0., 0., 1.))), up = cross(sun, side);
                 vec3 d = normalize(sun + (side * cos(an) + up * sin(an)) * rr);
-                light = traceLight(p + n * .04, d, 1.e9, 40 + int(quality) * 24);
-                if (gray(light) > .02) light *= contact(v, nv, toView(sun), .55 + dist * .02, dist, rnd, 10);
+                light = traceLight(p + n * .04, d, 1.e9, 40 + int(quality) * 24, leafy ? 0. : 1. - smoothstep(24., 48., dist));
+                if (!leafy && dist < 90. && gray(light) > .02) light *= contact(v, nv, toView(sun), .55 + dist * .02, dist, rnd, 10);
             }
             if (dist > 100.) {      // Hills shade the valleys behind them.
                 vec3 dv = toView(sun);
@@ -94,39 +97,34 @@ void main() {
     vec3 above = p + (nw.w > .5 ? n * .5 : vec3(0., .25, 0.));
     vec2 l = lightAt(above);
     glow += blockGlow(above, l.y) * mix(.85, .20, inside * step(.5, lampCount));
-    if (inside > .01 && lampCount > .5) {
-        uint id[16]; float w[16]; float rest = 0.;
-        int total = 0;
-        for (int i = 0; i < 16; i++) {
-            id[i] = lampIndex(p, i);
-            if (id[i] == 0u) break;
-            Lamp a = lampAt(id[i], p);
-            float side = mix(.6, max(dot(n, normalize(a.to)) + .12 * a.size, 0.), nw.w);
-            w[i] = gray(lampPower(a)) * side;
-            rest += w[i];
-            total++;
-        }
+    if (inside > .01 && lampCount + movers > .5) {
         // The strongest lamps always, one of the others by chance.
-        int sure = min(total, 1 + int(quality)), steps = 18 + int(quality) * 6;
-        for (int k = 0; k < sure; k++) {
-            int best = 0;
-            for (int i = 1; i < total; i++) if (w[i] > w[best]) best = i;
-            if (w[best] < 1.e-4) break;
-            glow += oneLamp(id[best], p, n, nw.w, v, nv, dist, noise(float(k)), dist < 40. && k == 0, steps, from) * inside;
-            rest -= w[best];
-            w[best] = 0.;
-        }
-        if (rest > 1.e-4) {
-            float pick = hash12(gl_FragCoord.yx + frame * 3.71) * rest;
-            for (int i = 0; i < total; i++) {
-                if (w[i] <= 0.) continue;
-                pick -= w[i];
-                if (pick <= 0.) {
-                    glow += limited(oneLamp(id[i], p, n, nw.w, v, nv, dist, noise(7.), false, steps, from) * rest / w[i], 6.) * inside;
-                    break;
-                }
+        uint best[3] = uint[3](0u, 0u, 0u), other = 0u;
+        float power[3] = float[3](0., 0., 0.), rest = 0., share = 0., pick = hash12(gl_FragCoord.yx + frame * 3.71);
+        int sure = 1 + int(quality), steps = 18 + int(quality) * 6, extra = int(movers);
+        for (int i = 0; i < 64 + extra; i++) {
+            uint id = i < extra ? uint(4081 + i) : lampIndex(p, i - extra);
+            if (id == 0u) break;
+            Lamp a = lampAt(id, p);
+            float d2 = dot(a.to, a.to);
+            if (d2 > a.range * a.range) continue;
+            float side = mix(.6, max(dot(n, a.to) * inversesqrt(max(d2, 1.e-6)) + .12 * a.size, 0.), nw.w);
+            if (id > 4080u && d2 < .16) side = 1.;
+            float w = gray(lampPower(a)) * side;
+            if (w < 1.e-4) continue;
+            for (int k = 0; k < sure; k++) if (w > power[k]) {
+                float w1 = power[k]; power[k] = w; w = w1;
+                uint id1 = best[k]; best[k] = id; id = id1;
             }
+            if (w <= 0.) continue;
+            rest += w;
+            float part1 = w / rest;
+            if (pick < part1) { other = id; share = w; pick /= part1; }
+            else pick = (pick - part1) / max(1. - part1, 1.e-5);
         }
+        for (int k = 0; k < sure && best[k] != 0u; k++)
+            glow += oneLamp(best[k], p, n, nw.w, v, nv, dist, noise(float(k)), dist < 40. && k == 0 && !leafy, steps, from) * inside;
+        if (other != 0u) glow += limited(oneLamp(other, p, n, nw.w, v, nv, dist, noise(7.), false, steps, from) * rest / share, 6.) * inside;
     }
     // One bounce: a red wall in the sun reddens the floor next to it.
     if (quality > .5 && dist < 96. && inside > .01) {
