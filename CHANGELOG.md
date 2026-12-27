@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.47.68.14
+
+For developers: `crafting.RecipePrices`, prices of all items derived from the prices of raw materials through crafting and smelting recipes. The work is linear in the number of recipes and runs a slice per tick, so it is safe in packs with tens of thousands of recipes.
+
 ## 3.47.67.14
 
 Gothic texture pack:
