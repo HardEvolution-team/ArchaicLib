@@ -47,7 +47,6 @@ public final class ClientReeFx {
         public float[] at(double t) {
             if (prev == null || prev.length != cur.length) return cur;
             float k = (float) Math.max(0, Math.min(1, (t - received) / WINDOW));
-            k = k * k * (3 - 2 * k);
             float[] o = new float[cur.length];
             for (int i = 0; i < o.length; i++) o[i] = prev[i] + (cur[i] - prev[i]) * k;
             return o;

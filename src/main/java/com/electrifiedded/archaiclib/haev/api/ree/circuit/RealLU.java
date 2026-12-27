@@ -15,11 +15,30 @@ final class RealLU {
         this.n = n;
         this.lu = lu;
         this.perm = perm;
+        this.sparse = null;
     }
+
+    /** From this size on the sparse factorization is the cheaper one. */
+    static final int SPARSE_FROM = 24;
+    private final SparseLU sparse;
+
+    private RealLU(SparseLU s, int n) {
+        this.n = n;
+        this.lu = null;
+        this.perm = null;
+        this.sparse = s;
+    }
+
+    /** Multiplications one {@link #solve} takes. */
+    long solveCost() { return sparse != null ? sparse.nonZeros() : (long) n * n; }
 
     /** Factor {@code a} (not modified). Returns null if singular. */
     static RealLU factor(double[][] a) {
         int n = a.length;
+        if (n >= SPARSE_FROM) {
+            SparseLU s = SparseLU.factor(a);
+            return s == null ? null : new RealLU(s, n);
+        }
         double[][] m = new double[n][];
         for (int i = 0; i < n; i++) m[i] = a[i].clone();
         int[] perm = new int[n];
@@ -52,6 +71,7 @@ final class RealLU {
 
     /** Solve {@code A x = b}. */
     double[] solve(double[] b) {
+        if (sparse != null) return sparse.solve(b);
         double[] y = new double[n];
         for (int i = 0; i < n; i++) {
             double s = b[perm[i]];

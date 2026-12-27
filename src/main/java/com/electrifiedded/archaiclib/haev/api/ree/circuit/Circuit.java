@@ -69,6 +69,75 @@ public final class Circuit {
         return components.size() - 1;
     }
 
+    // ---- magnetic coupling between windings ----
+
+    private final Map<Long, Double> mutuals = new java.util.HashMap<>();
+    /** Windings whose couplings are given by {@link #couple}; any other goes by its core id. */
+    private final java.util.BitSet explicit = new java.util.BitSet();
+    /** Weighted sums of component currents followed through the window (ampere-turns of a core). */
+    record CurrentSum(int[] comps, double[] weights) {}
+    final List<CurrentSum> currentSums = new java.util.ArrayList<>();
+
+    /** From here on only {@link #couple} links windings, not a shared {@code coreId}. */
+    public void useExplicitCoupling(int comp) { explicit.set(comp); }
+
+    /** Mutual inductance (H, signed) between two winding components. */
+    public void couple(int compA, int compB, double henries) {
+        explicit.set(compA);
+        explicit.set(compB);
+        mutuals.put(pair(compA, compB), henries);
+    }
+
+    double mutual(int i, int j) {
+        if (explicit.get(i) || explicit.get(j)) return mutuals.getOrDefault(pair(i, j), 0.0);
+        Component.WindingBranch a = (Component.WindingBranch) components.get(i), b = (Component.WindingBranch) components.get(j);
+        return a.coreId() == b.coreId() ? a.mutual(b) : 0;
+    }
+
+    private static long pair(int a, int b) { return ((long) Math.min(a, b) << 32) | Math.max(a, b); }
+
+    /** Follow Σ weight·current of some components; read it back with {@link Solution#currentSumPeak}. */
+    public int addCurrentSum(int[] comps, double[] weights) {
+        currentSums.add(new CurrentSum(comps, weights));
+        return currentSums.size() - 1;
+    }
+
+    /**
+     * Give every galvanically separate part (the secondary side of a transformer) a weak path to the
+     * reference node, as damp air and dust do. Without it the part's potential is undefined.
+     */
+    public void tieIslands(double ohms) {
+        int[] p = new int[nodeCount];
+        for (int i = 0; i < nodeCount; i++) p[i] = i;
+        boolean[] used = new boolean[nodeCount];
+        for (Component c : components) {
+            int[] t = switch (c) {
+                case Component.Resistor r -> new int[]{r.a(), r.b()};
+                case Component.Capacitor r -> new int[]{r.a(), r.b()};
+                case Component.Inductor r -> new int[]{r.a(), r.b()};
+                case Component.VoltageSource v -> new int[]{v.pos(), v.neg()};
+                case Component.CurrentSource s -> new int[]{s.from(), s.to()};
+                case Component.WindingBranch w -> new int[]{w.a(), w.b()};
+                case Component.Diode d -> new int[]{d.anode(), d.cathode()};
+                case Component.ShockleyDiode d -> new int[]{d.anode(), d.cathode()};
+                case Component.TransistorNpn q -> new int[]{q.collector(), q.base(), q.emitter()};
+                case Component.Bjt q -> new int[]{q.collector(), q.base(), q.emitter()};
+                case Component.SparkGap g -> new int[0];
+            };
+            for (int n : t) if (n >= 0 && n < nodeCount) { used[n] = true; p[root(p, n)] = root(p, t[0]); }
+        }
+        java.util.Set<Integer> done = new java.util.HashSet<>();
+        done.add(root(p, 0));
+        for (int n = 1; n < p.length; n++) {
+            if (used[n] && done.add(root(p, n))) addComponent(new Component.Resistor(n, 0, ohms));
+        }
+    }
+
+    private static int root(int[] p, int i) {
+        while (p[i] != i) i = p[i] = p[p[i]];
+        return i;
+    }
+
     public int componentCount() { return components.size(); }
 
     public Component component(int index) { return components.get(index); }
@@ -506,6 +575,20 @@ public final class Circuit {
 
         public double stepSeconds() { return stepSeconds; }
 
+        /** Largest magnitude (with its sign) of a sum added by {@link Circuit#addCurrentSum}. */
+        public double currentSumPeak(int k) { return stats == null || k >= stats.sumPeak.length ? 0 : stats.sumPeak[k]; }
+
+        public double currentSumMean(int k) { return stats == null || k >= stats.sumMean.length ? 0 : stats.sumMean[k]; }
+
+        /** Recorded samples of a transient window. */
+        public int samples() { return stats == null || stats.weights == null ? 0 : stats.weights.length; }
+
+        /** V(a) − V(b) at one recorded sample (0 where a node was not observed). */
+        public double voltageAt(int a, int b, int sample) {
+            double[] sa = seriesOf(a), sb = seriesOf(b);
+            return (sa == null ? 0 : sa[sample]) - (sb == null ? 0 : sb[sample]);
+        }
+
         /** Complex node voltage (phasor), or the window-mean voltage (transient). Ground is zero. */
         public Complex voltage(int node) {
             if (node <= 0 || node >= nodeCount) return Complex.ZERO;
@@ -525,12 +608,14 @@ public final class Circuit {
                 if ((sa != null || a == 0) && (sb != null || b == 0)) {
                     int n = sa != null ? sa.length : sb != null ? sb.length : 0;
                     if (n == 0) return 0;
-                    double sum = 0;
+                    double sum = 0, total = 0;
                     for (int i = 0; i < n; i++) {
                         double d = (sa == null ? 0 : sa[i]) - (sb == null ? 0 : sb[i]);
-                        sum += d * d;
+                        double w = stats.weights == null ? 1 : stats.weights[i];
+                        sum += d * d * w;
+                        total += w;
                     }
-                    return Math.sqrt(sum / n);
+                    return Math.sqrt(sum / total);
                 }
                 return Math.abs(stats.nodeSum[clampNode(a)] - stats.nodeSum[clampNode(b)]);
             }

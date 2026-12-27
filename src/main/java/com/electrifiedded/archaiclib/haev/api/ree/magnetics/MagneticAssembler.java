@@ -33,7 +33,7 @@ public final class MagneticAssembler {
     private static final int S = 16; // voxels per block edge
 
     /** A conductor or iron cell in global pixel coordinates, including its explicit contact faces. */
-    private record Cell(long key, int gx, int gy, int gz, WireVoxel voxel) {
+    record Cell(long key, int gx, int gy, int gz, WireVoxel voxel) {
         WireVoxel.Kind kind() { return voxel.kind(); }
     }
 
@@ -47,31 +47,66 @@ public final class MagneticAssembler {
      * <em>before</em> the circuit is assembled so the coil interiors can be excluded from it).
      * {@code hosts} are all wire hosts (device sockets + free-wire).
      */
-    public static MagneticModel assemble(List<? extends IWireHost> hosts) {
+    public static MagneticModel assemble(List<? extends IWireHost> hosts) { return assemble(hosts, null); }
+
+    /**
+     * As above; {@code pins} are cells something is attached to (device terminals, ends of free wires).
+     * When they are given, coils with free ends and closed rings count too.
+     */
+    public static MagneticModel assemble(List<? extends IWireHost> hosts, Set<Long> attached) {
+        Set<Long> pins = attached == null ? Set.of() : attached;
         List<Cell> iron = new ArrayList<>();
         List<Cell> copper = new ArrayList<>();
         Map<Long, Cell> ironByKey = new HashMap<>();
         collect(hosts, iron, copper, ironByKey);
-        if (iron.isEmpty()) return MagneticModel.empty();
 
         // --- 1. Cores: connected components of iron voxels (face-adjacency), reduced to geometry. ---
         List<MagneticCore> cores = findCores(iron, ironByKey);
-        if (cores.isEmpty()) return MagneticModel.empty();
 
         // --- 2. Windings: connected copper runs that wrap a core. Endpoints stay in the copper
         // circuit; interior cells are excluded so the coil is one lumped R+jωL branch, not a chain. ---
-        List<List<Cell>> runs = copperRuns(copper);
         List<Winding> windings = new ArrayList<>();
         Set<Long> interior = new HashSet<>();
+        Map<Integer, MagneticCore> coreById = new HashMap<>();
+        Map<Long, Integer> coreOf = new HashMap<>();
+        for (MagneticCore core : cores) {
+            coreById.put(core.id(), core);
+            for (long k : core.cellKeys()) coreOf.put(k, core.id());
+        }
+        Map<Long, Integer> coreAt = new HashMap<>();
+        for (Map.Entry<Long, Cell> e : ironByKey.entrySet()) coreAt.put(e.getKey(), coreOf.get(e.getValue().key()));
+        Set<Long> wound = new HashSet<>();
+        for (List<Cell> path : CoilFinder.chains(copper, pins, attached != null)) {
+            List<Long> in = new ArrayList<>();
+            Winding w = CoilFinder.coil(path, ironByKey, coreAt, coreById, in);
+            if (w == null) continue;
+            if (w.coreId() >= 0) w = new Winding(w.coreId(), w.turns(), w.keyA(), w.keyB(), w.resistanceOhms(),
+                    w.shape().withClosed(CoilFinder.closed(w, ironByKey)));
+            windings.add(w);
+            interior.addAll(in);
+            for (Cell c : path) wound.add(c.key());
+        }
+        // Turns that touch each other are no clean walk; around iron they are still told by their shape.
+        List<List<Cell>> runs = cores.isEmpty() ? List.of() : copperRuns(copper);
+        runs = runs.stream().filter(r -> r.stream().noneMatch(c -> wound.contains(c.key()))).toList();
         for (MagneticCore core : cores) {
             for (List<Cell> run : runs) {
                 WindingResult wr = detectWinding(run, core);
-                if (wr == null) continue;
+                if (wr == null || wr.interiorKeys.stream().anyMatch(pins::contains)) continue;
                 windings.add(new Winding(core.id(), wr.turns, wr.keyA, wr.keyB, wr.resistanceOhms));
                 interior.addAll(wr.interiorKeys);
             }
         }
-        return new MagneticModel(cores, windings, interior);
+        // The flux path of a bent or closed core is its iron, not its outline.
+        List<MagneticCore> shaped = new ArrayList<>(cores.size());
+        for (MagneticCore c : cores) {
+            Winding on = null;
+            for (Winding w : windings) if (w.coreId() == c.id() && w.shape() != null) { on = w; break; }
+            shaped.add(on == null || c.volumeM3() > 0.6 * c.lengthM() * c.crossSectionM2() ? c
+                    : new MagneticCore(c.id(), c.axisPointX(), c.axisPointY(), c.axisPointZ(), c.axisDirX(), c.axisDirY(), c.axisDirZ(),
+                    on.shape().pathM(), on.shape().areaM2(), c.volumeM3(), c.cellKeys()));
+        }
+        return new MagneticModel(shaped, windings, interior, CoilFinder.coupling(windings, ironByKey));
     }
 
     // ------------------------------------------------------------------
@@ -156,6 +191,17 @@ public final class MagneticAssembler {
         return new MagneticCore(id, cx, cy, cz, dirX, dirY, dirZ,
                 lengthM, crossSectionM2, volumeM3, keys);
     }
+
+    /** Whether two coils of different networks act on each other enough to be solved together. */
+    public static boolean linked(MagneticModel a, MagneticModel b) {
+        for (Winding x : a.windings()) for (Winding y : b.windings()) {
+            if (x.shape() != null && y.shape() != null && Math.abs(CoilFinder.airCoupling(x, y)) > 0.002) return true;
+        }
+        return false;
+    }
+
+    /** How much a coil's core strengthens its field outside. */
+    public static double outsideGain(Winding w) { return w.shape() == null || w.shape().closed() ? 1 : CoilFinder.gain(w); }
 
     // ------------------------------------------------------------------
     // Winding turns
@@ -323,7 +369,7 @@ public final class MagneticAssembler {
     }
 
     /** Global-cell dedup key from unbounded pixel coordinates (block pos is implicit). */
-    private static long gkey(int gx, int gy, int gz) {
+    static long gkey(int gx, int gy, int gz) {
         return ((long) (gx & 0x1FFFFF)) | ((long) (gy & 0x1FFFFF) << 21) | ((long) (gz & 0x1FFFFF) << 42);
     }
 }

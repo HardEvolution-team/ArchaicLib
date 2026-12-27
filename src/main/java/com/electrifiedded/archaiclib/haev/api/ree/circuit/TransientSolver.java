@@ -232,9 +232,11 @@ final class TransientSolver {
         if (size == 0) return Circuit.Solution.empty(circuit, nodeCount);
         double f = fastestFrequency();
         double dt;
-        int need;
+        int need, perPeriod = SAMPLES_PER_PERIOD;
         if (f > 0) {
-            dt = 1.0 / (f * SAMPLES_PER_PERIOD);
+            // A slow pulse train still has sharp, short pulses: never coarser than a DC window with a gap.
+            perPeriod = SAMPLES_PER_PERIOD * (int) Math.max(1, Math.ceil(GAP_STEPS / (window * f * SAMPLES_PER_PERIOD)));
+            dt = 1.0 / (f * perPeriod);
             need = (int) Math.ceil(window / dt - 1e-9);
         } else if (hasGaps) {
             need = GAP_STEPS;
@@ -247,17 +249,52 @@ final class TransientSolver {
             dt = window;
         }
         double m = size;
-        double perStep = !nonlinear ? m * m
-                : useLowRank ? 4.0 * (3 * m * m + 4 * m * ports + ports * (double) ports * ports / 3.0)
+        double nnz = m * m;
+        if (!nonlinear) {
+            RealLU lu = luCache.computeIfAbsent(dt, k -> RealLU.factor(baseMatrix(k)));
+            if (lu != null) nnz = lu.solveCost();
+        } else if (useLowRank) {
+            LowRank lr = lowRankCache.computeIfAbsent(dt, this::lowRank);
+            if (lr.ok) nnz = lr.lu.solveCost();
+        }
+        double perStep = !nonlinear ? nnz + 4.0 * comps.size()
+                : useLowRank ? 4.0 * (3 * nnz + 4 * m * ports + ports * (double) ports * ports / 3.0)
                 : 4.0 * m * m * m / 3.0;
         int maxSteps = (int) Math.max(1, Math.min(MAX_STEPS, FLOP_BUDGET / Math.max(1, perStep)));
         int steps = Math.max(1, Math.min(need, maxSteps));
         double span = steps * dt;
-
         int statsFrom = 0;
         if (f > 0) {
-            int periods = steps / SAMPLES_PER_PERIOD;
-            if (periods >= 1) statsFrom = steps - periods * SAMPLES_PER_PERIOD;
+            int periods = steps / perPeriod;
+            if (periods >= 1) statsFrom = steps - periods * perPeriod;
+        }
+        // Step lengths. Where current in a coil is switched on or off, everything of interest (the kick,
+        // the pulse in the neighbouring coil) is over in microseconds: that step is cut into ever longer
+        // ones from the edge on, all of them after it.
+        double[] dts = new double[steps], sampleAt = new double[steps];
+        java.util.Arrays.fill(dts, dt);
+        java.util.Arrays.fill(sampleAt, Double.NaN);
+        if (!dcOnly && !windings.isEmpty()) {
+            boolean[] cut = new boolean[steps];
+            int cuts = 0;
+            for (int k = 0; k < steps; k++) {
+                cut[k] = f == 0 ? k == 0 && disturbed(warmStart, endTime - span, dt)
+                        : f <= EDGE_MAX_HZ && edge(endTime - span + k * dt, dt);
+                if (cut[k]) cuts++;
+            }
+            if (cuts > 0) {
+                int from = statsFrom, n = 0;
+                dts = new double[steps + cuts * EDGE_HALVINGS];
+                sampleAt = new double[dts.length];
+                for (int k = 0; k < steps; k++) {
+                    if (k == from) statsFrom = n;
+                    for (int q = 0; q <= (cut[k] ? EDGE_HALVINGS : 0); q++) {
+                        dts[n] = !cut[k] ? dt : dt / (1 << (q == 0 ? EDGE_HALVINGS : EDGE_HALVINGS - q + 1));
+                        sampleAt[n++] = cut[k] ? endTime - span + (k + 1) * dt : Double.NaN;
+                    }
+                }
+                steps = dts.length;
+            }
         }
         int statsSteps = steps - statsFrom;
 
@@ -280,6 +317,8 @@ final class TransientSolver {
         }
 
         Stats stats = new Stats(comps.size(), nodeCount);
+        stats.weights = java.util.Arrays.copyOfRange(dts, statsFrom, steps);
+        stats.sums(circuit.currentSums);
         double[] x = new double[size];
         if (warmStart != null && warmStart.length == size) System.arraycopy(warmStart, 0, x, 0, size);
         seedJunctions(x);
@@ -291,19 +330,34 @@ final class TransientSolver {
         }
         boolean ok = true;
         for (int k = 1; k <= steps; k++) {
-            Step r = advance(x, t, dt, 0);
+            double h = dts[k - 1];
+            sourceTime = sampleAt[k - 1];
+            Step r = advance(x, t, h, 0);
             if (r == null) { ok = false; break; }
+            // A gap that breaks down within the step conducts from there on: solving the step again with
+            // the channel lit keeps the open-circuit voltage it never reached out of the records. A lit
+            // channel follows its current within some 50 µs, so in a longer step it settles.
+            if (hasGaps && r.dt == h && (fireGaps(r.x, t + h) | (h > CHANNEL_LAG_S && settleChannels(r.x)))) {
+                for (int q = 0; q < 10; q++) {
+                    Step lit = advance(x, t, h, 0);
+                    if (lit == null || lit.dt != h) break;
+                    r = lit;
+                    if (!(settleChannels(r.x) | fireGaps(r.x, t + h))) break;
+                }
+            }
             // Element currents use the state BEFORE the final (sub)step is committed.
             if (k > statsFrom) {
                 int s = k - statsFrom - 1;
+                stats.weight = h;
                 accumulate(stats, r.x, r.dt);
+                stats.endSample();
                 for (Map.Entry<Integer, Integer> e : seriesIndex.entrySet()) {
                     series[e.getValue()][s] = r.x[e.getKey() - 1];
                 }
             }
-            commitState(r.x, r.dt, t + dt);
+            commitState(r.x, r.dt, t + h);
             x = r.x;
-            t += dt;
+            t += h;
         }
         if (!ok) return Circuit.Solution.invalid(circuit, nodeCount);
 
@@ -316,8 +370,80 @@ final class TransientSolver {
             stats.gapAmpsEnd[i] = gapOn[i] ? gapAmps[i] : 0;
             finalState[i] = gapOn[i] ? gapAmps[i] : 0;
         }
-        return Circuit.Solution.ofTransient(circuit, nodeCount, x, stats.finish(statsSteps), finalState,
+        return Circuit.Solution.ofTransient(circuit, nodeCount, x, stats.finish(), finalState,
                 seriesIndex, series, steps, span, window, dt);
+    }
+
+    /** The first DC step is halved this many times at an edge (10 ms → 2.4 µs). */
+    private static final int EDGE_HALVINGS = 12;
+
+    /** Pulse trains up to this frequency get their edges resolved. */
+    private static final double EDGE_MAX_HZ = 100;
+    /** Moment the sources are read at within a cut step (NaN: its own end). */
+    private double sourceTime = Double.NaN;
+
+    /**
+     * Light the dark gap furthest over its (recovering) strength. Only that one: it takes the voltage off
+     * the gaps beside it, which break down only if the next solution still leaves them enough.
+     */
+    private boolean fireGaps(double[] x, double tEnd) {
+        int best = -1;
+        double over = 1;
+        for (int i = 0; i < comps.size(); i++) {
+            if (!(comps.get(i) instanceof Component.SparkGap g) || gapOn[i]) continue;
+            double q = Math.abs(v(x, g.a()) - v(x, g.b())) / Math.max(1e-9, g.restrikeVolts(sinceOff(i, tEnd)));
+            if (q >= over) { over = q; best = i; }
+        }
+        if (best < 0) return false;
+        Component.SparkGap g = (Component.SparkGap) comps.get(best);
+        return tryFire(best, g, Math.abs(v(x, g.a()) - v(x, g.b())), tEnd);
+    }
+
+    private double sinceOff(int i, double tEnd) {
+        return gapOffAt[i] == Double.NEGATIVE_INFINITY ? Double.POSITIVE_INFINITY : tEnd - gapOffAt[i];
+    }
+
+    /** Thermal lag of an arc channel. */
+    private static final double CHANNEL_LAG_S = 5e-5;
+
+    /** Let the lit channels follow their current; false once they hold still. */
+    private boolean settleChannels(double[] x) {
+        boolean moved = false;
+        for (int i = 0; i < comps.size(); i++) {
+            if (!(comps.get(i) instanceof Component.SparkGap g) || !gapOn[i]) continue;
+            double ac = Math.abs(v(x, g.a()) - v(x, g.b())) * gapConductance(i, g);
+            if (ac <= g.holdAmps() || Math.abs(ac / gapAmps[i] - 1) < 0.1) continue;
+            gapAmps[i] = ac;
+            moved = true;
+        }
+        return moved;
+    }
+
+    /** Whether a square wave switches within a step. */
+    private boolean edge(double t, double dt) {
+        for (int i : vsources) {
+            Waveform w = ((Component.VoltageSource) comps.get(i)).waveform();
+            if (w != null && w.shape() == Waveform.Shape.SQUARE && w.valueAt(t) != w.valueAt(t + dt)) return true;
+        }
+        return false;
+    }
+
+    /** Whether the window starts with a jump: its first step lands away from where the last one ended. */
+    private boolean disturbed(double[] warm, double t0, double dt) {
+        if (hasGaps || warm == null || warm.length != size) return true;
+        double[] st = state.clone();
+        double[][] j = copyJunctions();
+        boolean[] pwl = pwlOn.clone();
+        seedJunctions(warm);
+        Step s = advance(warm.clone(), t0, dt, 0);
+        System.arraycopy(st, 0, state, 0, st.length);
+        restoreJunctions(j);
+        System.arraycopy(pwl, 0, pwlOn, 0, pwl.length);
+        if (s == null) return true;
+        double scale = 1e-3;
+        for (double v : warm) scale = Math.max(scale, Math.abs(v));
+        for (int i = 0; i < size; i++) if (Math.abs(s.x[i] - warm[i]) > 0.02 * scale) return true;
+        return false;
     }
 
     /** Initial junction guesses from the warm start so Newton starts near last tick's point. */
@@ -585,10 +711,8 @@ final class TransientSolver {
                     a[br][br] -= w.ohms() + w.henries() / dt;
                     for (int j : windings) {
                         if (j == i) continue;
-                        Component.WindingBranch o = (Component.WindingBranch) comps.get(j);
-                        if (o.coreId() != w.coreId()) continue;
-                        double mut = w.mutual(o);
-                        a[br][branchOf[j]] -= mut / dt;
+                        double mut = circuit.mutual(i, j);
+                        if (mut != 0) a[br][branchOf[j]] -= mut / dt;
                     }
                 }
                 default -> {}
@@ -615,14 +739,12 @@ final class TransientSolver {
                     inject(b, cs.from(), -cs.amps().re);
                     inject(b, cs.to(), cs.amps().re);
                 }
-                case Component.VoltageSource vs -> b[branchOf[i]] = sourceValue(vs, tNext);
+                case Component.VoltageSource vs -> b[branchOf[i]] = sourceValue(vs, Double.isNaN(sourceTime) ? tNext : sourceTime);
                 case Component.WindingBranch w -> {
                     double rhs = -w.henries() / dt * state[i];
                     for (int j : windings) {
                         if (j == i) continue;
-                        Component.WindingBranch o = (Component.WindingBranch) comps.get(j);
-                        if (o.coreId() != w.coreId()) continue;
-                        double mut = w.mutual(o);
+                        double mut = circuit.mutual(i, j);
                         rhs -= mut / dt * state[j];
                     }
                     b[branchOf[i]] = rhs;
@@ -1093,16 +1215,20 @@ final class TransientSolver {
                 gapAmps[i] = Math.sqrt(gapAmps[i] * ac);
             }
         } else {
-            double since = gapOffAt[i] == Double.NEGATIVE_INFINITY ? Double.POSITIVE_INFINITY : tEnd - gapOffAt[i];
-            if (Math.abs(va) >= g.restrikeVolts(since)) {
-                gapOn[i] = true;
-                // Streamer to spark: the channel starts at the current the stored charge can drive.
-                gapAmps[i] = Math.max(g.holdAmps() * 4, Math.abs(va) / 200.0);
-                gapPulseJ[i] = 0;
-                if (gapStats != null) gapStats.gapFires[i]++;
-            }
+            tryFire(i, g, Math.abs(va), tEnd);
         }
         gapPrevV[i] = va;
+    }
+
+    private boolean tryFire(int i, Component.SparkGap g, double volts, double tEnd) {
+        if (volts < g.restrikeVolts(sinceOff(i, tEnd))) return false;
+        gapOn[i] = true;
+        // Streamer to spark: the channel starts at the current the stored charge can drive.
+        gapAmps[i] = Math.max(g.holdAmps() * 4, volts / 200.0);
+        gapPulseJ[i] = 0;
+        gapPrevV[i] = volts;
+        if (gapStats != null) gapStats.gapFires[i]++;
+        return true;
     }
 
     private void closePulse(int i) {
@@ -1127,7 +1253,7 @@ final class TransientSolver {
 
     /** Element voltage (a→b) and current (entering at a) at the solved point, before commit. */
     private void accumulate(Stats s, double[] x, double dt) {
-        for (int n = 1; n < nodeCount; n++) s.nodeSum[n] += x[n - 1];
+        for (int n = 1; n < nodeCount; n++) s.nodeSum[n] += x[n - 1] * s.weight;
         for (int i = 0; i < comps.size(); i++) {
             Component c = comps.get(i);
             double va, ib, power;
@@ -1210,6 +1336,28 @@ final class TransientSolver {
         final int[] gapFires;
         final double[] gapOnTime, gapEnergy, gapMaxPulse, gapPeak, gapAmpsEnd;
         final boolean[] gapOnAtEnd;
+        /** Length of the sample being added, of every sample, and their sum. */
+        double weight = 1, total;
+        double[] weights;
+        List<Circuit.CurrentSum> sums = List.of();
+        double[] sumPeak = new double[0], sumMean = new double[0], lastI;
+
+        void sums(List<Circuit.CurrentSum> l) {
+            sums = l;
+            sumPeak = new double[l.size()];
+            sumMean = new double[l.size()];
+        }
+
+        void endSample() {
+            total += weight;
+            for (int k = 0; k < sums.size(); k++) {
+                Circuit.CurrentSum cs = sums.get(k);
+                double v = 0;
+                for (int q = 0; q < cs.comps().length; q++) v += cs.weights()[q] * lastI[cs.comps()[q]];
+                if (Math.abs(v) > Math.abs(sumPeak[k])) sumPeak[k] = v;
+                sumMean[k] += v * weight;
+            }
+        }
 
         Stats(int comps, int nodes) {
             gapFires = new int[comps];
@@ -1220,12 +1368,14 @@ final class TransientSolver {
             sumI = new double[comps]; sumI2 = new double[comps];
             sumP = new double[comps]; peakV = new double[comps]; peakI = new double[comps];
             nodeSum = new double[nodes];
+            lastI = new double[comps];
         }
 
         void add(int i, double v, double cur, double p) {
-            sumV[i] += v; sumV2[i] += v * v;
-            sumI[i] += cur; sumI2[i] += cur * cur;
-            sumP[i] += p;
+            lastI[i] = cur;
+            sumV[i] += v * weight; sumV2[i] += v * v * weight;
+            sumI[i] += cur * weight; sumI2[i] += cur * cur * weight;
+            sumP[i] += p * weight;
             peakV[i] = Math.max(peakV[i], Math.abs(v));
             peakI[i] = Math.max(peakI[i], Math.abs(cur));
         }
@@ -1235,9 +1385,10 @@ final class TransientSolver {
                     gapEnergy[i], gapMaxPulse[i], gapPeak[i], gapOnAtEnd[i], gapAmpsEnd[i], seconds);
         }
 
-        Stats finish(int count) {
-            if (count <= 0) return this;
-            double inv = 1.0 / count;
+        Stats finish() {
+            if (!(total > 0)) return this;
+            double inv = 1.0 / total;
+            for (int k = 0; k < sumMean.length; k++) sumMean[k] *= inv;
             for (int i = 0; i < sumV.length; i++) {
                 sumV[i] *= inv; sumV2[i] = Math.sqrt(sumV2[i] * inv);
                 sumI[i] *= inv; sumI2[i] = Math.sqrt(sumI2[i] * inv);

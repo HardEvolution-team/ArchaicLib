@@ -51,6 +51,7 @@ public final class ReeExampleBootstrap {
     public static Item bareWireSpool;
     public static Item spanSpool;
     public static Block candle;
+    public static Item meter;
     public static Item airAnalyzer;
 
     private static final List<Block> BLOCKS = new ArrayList<>();
@@ -110,6 +111,8 @@ public final class ReeExampleBootstrap {
         event.getRegistry().register(new ItemBlock(candle).setRegistryName(candle.getRegistryName()));
         airAnalyzer = new ItemAirAnalyzer().setCreativeTab(com.electrifiedded.archaiclib.haev.HaevTab.TAB);
         event.getRegistry().register(airAnalyzer);
+        meter = new ItemReeMeter().setCreativeTab(com.electrifiedded.archaiclib.haev.HaevTab.TAB);
+        event.getRegistry().register(meter);
         // JSON schematic modules share one item (the stack names the schematic).
         event.getRegistry().register(new com.electrifiedded.archaiclib.haev.example.ree.part.ItemSchematicPart()
                 .setCreativeTab(com.electrifiedded.archaiclib.haev.HaevTab.TAB));
@@ -148,6 +151,8 @@ public final class ReeExampleBootstrap {
                 new ModelResourceLocation(candle.getRegistryName(), "inventory"));
         ModelLoader.setCustomModelResourceLocation(airAnalyzer, 0,
                 new ModelResourceLocation(airAnalyzer.getRegistryName(), "inventory"));
+        ModelLoader.setCustomModelResourceLocation(meter, 0,
+                new ModelResourceLocation(meter.getRegistryName(), "inventory"));
         for (int m = 0; m < com.electrifiedded.archaiclib.haev.api.ree.wire.WireMaterial.ALL.length * 2; m++) {
             ModelLoader.setCustomModelResourceLocation(spanSpool, m,
                     new ModelResourceLocation(spanSpool.getRegistryName(), "inventory"));

@@ -51,10 +51,16 @@ public final class Discharges {
      * is on (a rail made of several spans is one body — arc roots slide along a body), {@code earth}
      * may be null.
      */
-    public record Exposed(long id, long conductor, long body, double x, double y, double z, int node, Earth earth) {
+    public record Exposed(long id, long conductor, long body, double x, double y, double z, int node, Earth earth, int index) {
+        public Exposed(long id, long conductor, long body, double x, double y, double z, int node, Earth earth) {
+            this(id, conductor, body, x, y, z, node, earth, 0);
+        }
+
         public Exposed(long id, long conductor, double x, double y, double z, int node, Earth earth) {
             this(id, conductor, conductor, x, y, z, node, earth);
         }
+
+        Exposed withIndex(int i) { return new Exposed(id, conductor, body, x, y, z, node, earth, i); }
 
         public Exposed withNode(int n) { return new Exposed(id, conductor, body, x, y, z, n, earth); }
     }
@@ -114,6 +120,8 @@ public final class Discharges {
         /** Channel polyline, {@code path[0]} at root A. */
         public double[][] path;
         double[][] vel;
+        /** Signed current A→B at the crest of the window (set by the owner before {@link #step}). */
+        public double flow;
         /** Last solved RMS current, its damped estimate (for the secant resistance), peak voltage across. */
         public double amps, ampsEst = 1.0, volts;
         public double lengthM, pathOhms, earthOhms;
@@ -145,6 +153,9 @@ public final class Discharges {
             return amps * ArcPhysics.arcVoltage(lengthM, Math.max(amps, 1e-3));
         }
 
+        /** What a burning channel holds across itself at the crest: all that any gap beside it can see. */
+        double crestVolts() { return measuredW < 0 || amps <= 0 ? volts : Math.min(volts, 1.5 * measuredW / amps + amps * (pathOhms + earthOhms)); }
+
         /** Power delivered into each electrode root by the cathode/anode falls (W). */
         public double rootWatts() { return kind == Kind.ARC ? 0.5 * (ArcPhysics.AYRTON_A * amps + ArcPhysics.AYRTON_C) : 0; }
 
@@ -167,6 +178,11 @@ public final class Discharges {
     public static final int M_RMS = 0, M_PEAK = 1, M_FIRES = 2, M_ON = 3, M_ENERGY = 4, M_MAX_PULSE = 5,
             M_ON_END = 6, M_POLARITY = 7, M_SECONDS = 8, M_LEN = 9;
 
+    /** Magnetic field (T) that acts on the channels: of the wires feeding them and of coils near them. */
+    public interface Field { double[] at(double x, double y, double z); }
+
+    public Field field;
+
     /** Grid drive frequency for the next {@link #step} (Hz, 0 = DC); tags the discharges for the visuals. */
     public double driveHz;
 
@@ -185,10 +201,10 @@ public final class Discharges {
     public static final double MAX_GAP_M = 4.0;
     public static final double MAX_LENGTH_M = 16.0;
     /** Channel polyline resolution. */
-    public static final int POINTS = 16;
+    public static final int POINTS = 24;
     /** How far a root may hop along its conductor in one sub-step, m. */
     public static final double ROOT_HOP_M = 0.09;
-    private static final int SUBSTEPS = 4;
+    private static final int SUBSTEPS = 20;
     private static final int PROBES_PER_PAIR = 6;
     private static final int MAX_CORONA = 96;
 
@@ -289,11 +305,17 @@ public final class Discharges {
 
         // ---- 2. gaps: strike, restrike, contact ----
         double maxV = 0;
-        for (Exposed e : cells) maxV = Math.max(maxV, v.peak(e.node(), 0));
-        for (List<Exposed> l : byNode.values()) for (List<Exposed> m : byNode.values()) {
-            if (l == m || l.isEmpty() || m.isEmpty()) continue;
-            maxV = Math.max(maxV, v.peak(l.get(0).node(), m.get(0).node()));
+        Map<Integer, Double> toEarth = new HashMap<>();
+        // No pair can have more across it than its two highest voltages to earth together. Comparing the
+        // recorded curves of every pair would cost the square of the network's size.
+        int hot = 0, second = 0;
+        double hotV = 0, secondV = 0;
+        for (int n : byNode.keySet()) {
+            double e = toEarth.computeIfAbsent(n, q -> v.peak(q, 0));
+            if (e > hotV) { second = hot; secondV = hotV; hot = n; hotV = e; }
+            else if (e > secondV) { second = n; secondV = e; }
         }
+        maxV = hotV + secondV;
         double minScale = Math.max(0.05, Math.min(1, probe.minAirScale()));
         double reach = Math.min(MAX_GAP_M, maxGapFor(maxV * 1.05 / minScale, air));
         Set<Long> contactPairs = new HashSet<>();
@@ -312,13 +334,13 @@ public final class Discharges {
         double delta = ArcPhysics.airDensity(air.pressurePa(), air.tempC());
         int stride = Math.max(1, cells.size() / (MAX_CORONA * 2));
         Map<Integer, Double> nodeStress = new HashMap<>();
-        for (int i = 0; i < cells.size() && corona.size() < MAX_CORONA; i += stride) {
+        final int hot1 = hot, hot2 = second;
+        for (int i = 0; maxV >= 2000 && i < cells.size() && corona.size() < MAX_CORONA; i += stride) {
             Exposed e = cells.get(i);
             if (roots.contains(e.id())) continue;
             double vr = nodeStress.computeIfAbsent(e.node(), node -> {
                 double m = v.peak(node, 0);
-                for (Integer n : byNode.keySet()) if (n.intValue() != node) m = Math.max(m, v.peak(node, n));
-                return m;
+                return Math.max(m, Math.max(v.peak(node, hot1), v.peak(node, hot2)));
             });
             if (vr < 2000) continue;
             double ret = e.earth() != null ? Math.max(0.05, e.earth().path().airM()) : 1.0;
@@ -379,8 +401,14 @@ public final class Discharges {
                              List<Arc> started, List<Spark> sparks, Set<Long> contactPairs) {
         double cell = Math.max(0.1, reach);
         Map<Long, List<Exposed>> grid = new HashMap<>();
+        int number = 0;
+        List<Exposed> numbered = new ArrayList<>(cells.size());
+        for (Exposed e : cells) numbered.add(e.withIndex(number++));
+        cells = numbered;
         for (Exposed e : cells) grid.computeIfAbsent(bucket(e.x(), e.y(), e.z(), cell), k -> new ArrayList<>()).add(e);
         Map<Long, List<Candidate>> byPair = new HashMap<>();
+        // Of all gaps from one point to another conductor only the shortest can break down first.
+        Map<Long, Candidate> nearest = new HashMap<>();
         Map<Long, Candidate> touching = new HashMap<>();
         // One solved voltage per node pair: thousands of point pairs share a handful of node pairs.
         Map<Long, Double> pairVolts = new HashMap<>();
@@ -397,18 +425,30 @@ public final class Discharges {
                     if (gap > reach) continue;
                     long pk = nodePair(e.node(), o.node());
                     if (gap <= 0) {
+                        if (o.body() == e.body()) continue; // neighbouring points of one short piece
                         Candidate prev = touching.get(pk);
                         if (prev == null || gap < prev.gap()) touching.put(pk, new Candidate(e, o, 1e9, gap));
                         continue;
                     }
                     double dv = pairVolts.computeIfAbsent(pk, q -> v.peak(e.node(), o.node()));
                     if (dv < 300) continue;
-                    double vb = ArcPhysics.rodGapBreakdown(gap, ArcPhysics.ELECTRODE_RADIUS, air.pressurePa(), air.tempC(), air.absHumidity());
-                    double ratio = dv / vb;
-                    if (ratio < 0.6 * minScale) continue;
-                    byPair.computeIfAbsent(pk, k -> new ArrayList<>()).add(new Candidate(e, o, ratio, gap));
+                    long side = ((long) e.index() << 32) | o.node();
+                    Candidate prev = nearest.get(side);
+                    if (prev == null || gap < prev.gap()) nearest.put(side, new Candidate(e, o, 0, gap));
                 }
             }
+        }
+        // The air differs from place to place: a flame or a hot plume may open a wider gap before the
+        // narrowest one, so every gap is weighed with the air it really has.
+        for (Candidate c : nearest.values()) {
+            long pk = nodePair(c.a().node(), c.b().node());
+            double vb = ArcPhysics.rodGapBreakdown(c.gap(), ArcPhysics.ELECTRODE_RADIUS, air.pressurePa(), air.tempC(), air.absHumidity());
+            double ratio = pairVolts.get(pk) / vb;
+            if (ratio < 0.6 * minScale) continue;
+            if (minScale < 0.999) {
+                ratio /= Math.max(0.05, probe.airScale(c.a().x(), c.a().y(), c.a().z(), c.b().x(), c.b().y(), c.b().z()));
+            }
+            byPair.computeIfAbsent(pk, k -> new ArrayList<>()).add(new Candidate(c.a(), c.b(), ratio, c.gap()));
         }
         // Touching conductors: weld them with a contact.
         for (Map.Entry<Long, Candidate> t : touching.entrySet()) {
@@ -452,7 +492,7 @@ public final class Discharges {
             if (existing != null) {
                 // Restrike: the voltage across a stretched arc has climbed above the breakdown of a
                 // much shorter gap — the old channel dies, a new one jumps the short gap.
-                if (existing.kind == Kind.ARC && bestRatio > 1.0
+                if (existing.kind == Kind.ARC && existing.crestVolts() > bestVb
                         && existing.lengthM > 1.35 * best.gap() + 0.02
                         && !(existing.rootA == best.a().id() && existing.rootB == best.b().id())
                         && !(existing.rootA == best.b().id() && existing.rootB == best.a().id())) {
@@ -581,73 +621,129 @@ public final class Discharges {
      * Move a burning channel through one window: buoyant rise, correlated turbulence, tension, solid
      * blocks in the way, roots sliding along their conductors, then even re-spacing.
      */
-    private static void evolve(Arc a, Map<Long, Exposed> byId, Map<Long, List<Exposed>> byBody,
+    private void evolve(Arc a, Map<Long, Exposed> byId, Map<Long, List<Exposed>> byBody,
                                Probe probe, double dt, Random rnd) {
         double[][] p = a.path;
         int n = p.length;
         double h = dt / SUBSTEPS;
         double perMetre = a.powerW() / Math.max(0.01, a.lengthM);
         double rise = ArcPhysics.riseSpeed(perMetre);
-        // Turbulent wander grows with the channel length (a long arc writhes, a short one is stiff).
-        double sigma = (0.12 + 0.35 * Math.min(3, a.lengthM)) * Math.sqrt(h);
+        double[][] push = new double[n][3];
         for (int s = 0; s < SUBSTEPS; s++) {
+            if (s % 5 == 0) magneticDrift(a, push);
+            // Eddies of the hot plume bend the channel in long waves (its first modes), each wandering
+            // smoothly; a short channel is stiff.
+            double eddy = 0.9 * Math.min(1, a.lengthM / 0.25) * Math.sqrt(h);
+            for (int m = 1; m <= MODES; m++) for (int c = 0; c < 3; c++) {
+                double[] v = a.vel[m];
+                v[c] = v[c] * Math.exp(-h / 0.12) + rnd.nextGaussian() * eddy / m * (c == 1 ? 0.5 : 1);
+            }
             for (int i = 1; i < n - 1; i++) {
-                double[] vel = a.vel[i];
-                vel[0] = vel[0] * 0.85 + rnd.nextGaussian() * sigma;
-                vel[1] = vel[1] * 0.85 + rnd.nextGaussian() * sigma * 0.5;
-                vel[2] = vel[2] * 0.85 + rnd.nextGaussian() * sigma;
-                double nx = p[i][0] + vel[0] * h, ny = p[i][1] + (rise + vel[1]) * h, nz = p[i][2] + vel[2] * h;
-                if (!probe.solid(nx, ny, nz)) { p[i][0] = nx; p[i][1] = ny; p[i][2] = nz; }
-                else { vel[0] = vel[1] = vel[2] = 0; }
-            }
-            // Tension (the Lorentz self-force and the hot column's own pinch keep it taut): the channel
-            // relaxes towards a gentle arch between its roots.
-            // Buoyancy is not opposed by it: a column pinned at the horn tips keeps rising as a loop.
-            for (int k = 0; k < 6; k++) {
-                for (int i = 1; i < n - 1; i++) {
-                    p[i][0] += 0.3 * (p[i - 1][0] + p[i + 1][0] - 2 * p[i][0]);
-                    p[i][2] += 0.3 * (p[i - 1][2] + p[i + 1][2] - 2 * p[i][2]);
-                    if (k < 2) p[i][1] += 0.12 * (p[i - 1][1] + p[i + 1][1] - 2 * p[i][1]);
+                double t = i / (double) (n - 1);
+                double[] d = {push[i][0], rise + push[i][1], push[i][2]};
+                for (int m = 1; m <= MODES; m++) {
+                    double w = Math.sin(Math.PI * m * t);
+                    for (int c = 0; c < 3; c++) d[c] += a.vel[m][c] * w;
                 }
+                double nx = p[i][0] + d[0] * h, ny = p[i][1] + d[1] * h, nz = p[i][2] + d[2] * h;
+                if (!probe.solid(nx, ny, nz)) { p[i][0] = nx; p[i][1] = ny; p[i][2] = nz; }
+                else if (!probe.solid(nx, p[i][1], nz)) { p[i][0] = nx; p[i][2] = nz; } // slides along a ceiling
             }
-            slideRoot(a, true, byId, byBody, rise * h);
-            if (!a.toEarth) slideRoot(a, false, byId, byBody, rise * h);
+            // Tension: the hot column's pinch smooths out bends, sideways more than along the rise.
+            double[] prev = p[0].clone();
+            for (int i = 1; i < n - 1; i++) {
+                double[] own = p[i].clone();
+                p[i][0] += 0.3 * (prev[0] + p[i + 1][0] - 2 * own[0]);
+                p[i][1] += 0.1 * (prev[1] + p[i + 1][1] - 2 * own[1]);
+                p[i][2] += 0.3 * (prev[2] + p[i + 1][2] - 2 * own[2]);
+                prev = own;
+            }
+            slideRoot(a, true, byId, byBody, rise, push, h);
+            if (!a.toEarth) slideRoot(a, false, byId, byBody, rise, push, h);
             resample(p);
         }
         a.lengthM = Math.max(1e-4, length(p) - (a.toEarth ? 1 : 2) * ArcPhysics.ELECTRODE_RADIUS);
     }
 
+    private static final int MODES = 4;
+
     /**
-     * Move a root along its conductor (same node). The hot column drags its electrode spots with it:
-     * the root heads for the conductor point nearest to where the rising plasma next to it now is
-     * (and at least as high as buoyancy carried the column), so a Jacob's ladder arc climbs its horns
-     * as an arch instead of ballooning into a loop.
+     * Speed at which the Lorentz force drives the channel sideways through the air: force per metre
+     * I × B against the drag of a cylinder. B is that of the feeding wires, of coils nearby and of the
+     * rest of the channel itself; so rails throw an arc outwards and a magnet blows it out.
+     */
+    private void magneticDrift(Arc a, double[][] out) {
+        double[][] p = a.path;
+        int n = p.length;
+        double thick = 0.004 * Math.max(1, Math.pow(Math.abs(a.flow) / 5, 0.35));
+        for (int i = 0; i < n; i++) {
+            out[i][0] = out[i][1] = out[i][2] = 0;
+            if (field == null || Math.abs(a.flow) < 0.005) continue;
+            double[] b = field.at(p[i][0], p[i][1], p[i][2]);
+            for (int j = 1; j < n; j++) {
+                if (Math.abs(j - i) < 2 || Math.abs(j - 1 - i) < 2) continue;
+                double lx = p[j][0] - p[j - 1][0], ly = p[j][1] - p[j - 1][1], lz = p[j][2] - p[j - 1][2];
+                double rx = p[i][0] - (p[j][0] + p[j - 1][0]) / 2, ry = p[i][1] - (p[j][1] + p[j - 1][1]) / 2,
+                        rz = p[i][2] - (p[j][2] + p[j - 1][2]) / 2;
+                double r2 = rx * rx + ry * ry + rz * rz + 2.5e-5;
+                double k = 1e-7 * a.flow / (r2 * Math.sqrt(r2)) * (driveHz > 0 ? 0.5 : 1);
+                b[0] += k * (ly * rz - lz * ry);
+                b[1] += k * (lz * rx - lx * rz);
+                b[2] += k * (lx * ry - ly * rx);
+            }
+            double[] u = p[Math.max(0, i - 1)], w = p[Math.min(n - 1, i + 1)];
+            double l = Math.max(1e-6, dist(u, w));
+            double tx = (w[0] - u[0]) / l, ty = (w[1] - u[1]) / l, tz = (w[2] - u[2]) / l;
+            double fx = a.flow * (ty * b[2] - tz * b[1]), fy = a.flow * (tz * b[0] - tx * b[2]), fz = a.flow * (tx * b[1] - ty * b[0]);
+            double f = Math.sqrt(fx * fx + fy * fy + fz * fz);
+            if (f < 1e-9) continue;
+            double speed = Math.min(25, Math.sqrt(2 * f / (1.2 * 1.1 * thick)));
+            out[i][0] = fx / f * speed;
+            out[i][1] = fy / f * speed;
+            out[i][2] = fz / f * speed;
+        }
+    }
+
+    /**
+     * Move a root along its conductor. The electrode spot follows the foot of the hot column without
+     * jumps: along the metal, as far as the column pulls it and no faster than the column itself moves.
      */
     private static void slideRoot(Arc a, boolean first, Map<Long, Exposed> byId, Map<Long, List<Exposed>> byBody,
-                                  double lift) {
+                                  double rise, double[][] push, double h) {
         long rootId = first ? a.rootA : a.rootB;
-        if (rootId < 0) return;
-        Exposed root = byId.get(rootId);
+        Exposed root = rootId < 0 ? null : byId.get(rootId);
         if (root == null) return;
         double[][] p = a.path;
         int n = p.length;
-        double[] near = first ? p[1] : p[n - 2], next = first ? p[2] : p[n - 3];
-        // Where the column wants its foot: under the neighbouring plasma, lifted by the buoyant drift.
-        double tx = 0.5 * (near[0] + root.x()), ty = Math.max(root.y() + lift, 0.5 * (near[1] + next[1])),
-                tz = 0.5 * (near[2] + root.z());
-        double bestD = dist(root.x(), root.y(), root.z(), new double[]{tx, ty, tz}) - 0.001;
-        Exposed best = null;
+        double[] r = first ? p[0] : p[n - 1], near = first ? p[1] : p[n - 2], next = first ? p[2] : p[n - 3];
+        double[] m = push[first ? 1 : n - 2];
+        double px = 0.5 * (near[0] + next[0]) - r[0] + m[0] * h, py = 0.5 * (near[1] + next[1]) - r[1] + (rise + m[1]) * h,
+                pz = 0.5 * (near[2] + next[2]) - r[2] + m[2] * h;
+        double limit = (1.4 * rise + Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2])) * h;
+        double best = 1e-5;
+        double[] to = null;
         for (Exposed c : byBody.getOrDefault(root.body(), List.of())) {
-            if (c.id() == rootId) continue;
-            if (sq(c.x() - root.x()) + sq(c.y() - root.y()) + sq(c.z() - root.z()) > ROOT_HOP_M * ROOT_HOP_M) continue;
-            double d = dist(c.x(), c.y(), c.z(), new double[]{tx, ty, tz});
-            if (d < bestD) { bestD = d; best = c; }
+            double dx = c.x() - r[0], dy = c.y() - r[1], dz = c.z() - r[2];
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d < 1e-6 || d > ROOT_HOP_M) continue;
+            double pull = (px * dx + py * dy + pz * dz) / d;
+            // Neighbours in the same direction pull alike; the nearer one keeps the spot on a bent wire.
+            double score = pull * (1 - 0.2 * d / ROOT_HOP_M);
+            if (score <= best) continue;
+            best = score;
+            double go = Math.min(Math.min(pull, limit), d) / d;
+            to = new double[]{r[0] + dx * go, r[1] + dy * go, r[2] + dz * go};
         }
-        if (best == null) return;
-        if (first) { a.rootA = best.id(); a.keyA = best.conductor(); }
-        else { a.rootB = best.id(); a.keyB = best.conductor(); }
-        double[] r = first ? p[0] : p[n - 1];
-        r[0] = best.x(); r[1] = best.y(); r[2] = best.z();
+        if (to == null) return;
+        r[0] = to[0]; r[1] = to[1]; r[2] = to[2];
+        Exposed at = root;
+        double nd = dist(root.x(), root.y(), root.z(), r);
+        for (Exposed c : byBody.get(root.body())) {
+            double d = dist(c.x(), c.y(), c.z(), r);
+            if (d < nd - 1e-9) { nd = d; at = c; }
+        }
+        if (first) { a.rootA = at.id(); a.keyA = at.conductor(); }
+        else { a.rootB = at.id(); a.keyB = at.conductor(); }
     }
 
     /** Re-space the polyline's points evenly along its length (ends fixed). */

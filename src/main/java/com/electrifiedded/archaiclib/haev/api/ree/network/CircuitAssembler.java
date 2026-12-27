@@ -46,10 +46,10 @@ public final class CircuitAssembler {
                     com.electrifiedded.archaiclib.haev.api.ree.wire.WireMaterial.VOXEL_SIZE_M);
 
     /** Above this many raw conductor voxels a grid skips reduction and goes straight to ideal fusion. */
-    public static final int NODE_CAP = 2048;
+    public static final int NODE_CAP = 60_000;
 
     /** If more than this many nodes survive reduction, fall back to ideal fusion. */
-    public static final int POST_REDUCTION_CAP = 700;
+    public static final int POST_REDUCTION_CAP = 2000;
 
     /**
      * One copper-mode adjacency: face-adjacent fusable conductor cells joined by {@code ohms}.
@@ -140,12 +140,20 @@ public final class CircuitAssembler {
         Topology topo;
         if (cache != null) {
             long fp = fingerprint(hosts, devices);
-            if (cache.topology != null && cache.fingerprint == fp && Arrays.equals(cache.linkEnds, ends)
+            if (cache.topology != null && cache.fingerprint == fp && contains(cache.linkEnds, ends)
                     && cache.excluded.equals(excludedCells) && cache.protectedCells.equals(protectedCells)) {
                 topo = cache.topology;
                 cache.hits++;
             } else {
-                topo = topology(hosts, devices, excludedCells, protectedCells, links);
+                // An arc root wandering along a wire comes back to where it was: keep a few old ends.
+                Set<Long> prot = protectedCells;
+                if (cache.topology != null && cache.fingerprint == fp && cache.linkEnds.length < ends.length + 64) {
+                    long[] all = java.util.stream.LongStream.concat(Arrays.stream(ends), Arrays.stream(cache.linkEnds)).distinct().sorted().toArray();
+                    prot = new HashSet<>(protectedCells);
+                    for (long k : all) prot.add(k);
+                    ends = all;
+                }
+                topo = topology(hosts, devices, excludedCells, prot, links);
                 cache.topology = topo;
                 cache.fingerprint = fp;
                 cache.linkEnds = ends;
@@ -173,28 +181,35 @@ public final class CircuitAssembler {
                             Map<Long, Integer> cellToNode, List<Map<String, Integer>> deviceNodes) {}
 
     private static long[] linkEnds(List<Link> links) {
-        long[] out = new long[links.size() * 2];
-        int k = 0;
-        for (Link l : links) { out[k++] = l.keyA(); out[k++] = l.keyB(); }
-        Arrays.sort(out);
-        return out;
+        // Mid-air ends of free wires exist only in the links and do not shape the copper.
+        Set<Long> out = new HashSet<>();
+        for (Link l : links) for (long k : new long[]{l.keyA(), l.keyB()}) {
+            if (k != EARTH && !com.electrifiedded.archaiclib.haev.api.ree.wire.WireSpan.isFree(k)) out.add(k);
+        }
+        return out.stream().mapToLong(Long::longValue).sorted().toArray();
+    }
+
+    /** Whether every one of {@code part} is in {@code all} (both sorted). */
+    private static boolean contains(long[] all, long[] part) {
+        for (long k : part) if (Arrays.binarySearch(all, k) < 0) return false;
+        return true;
     }
 
     /** Order-independent hash of every voxel and every device terminal of the grid. */
-    private static long fingerprint(List<? extends IWireHost> hosts, List<IReeDevice> devices) {
+    static long fingerprint(List<? extends IWireHost> hosts, List<IReeDevice> devices) {
         long h = 0x9E3779B97F4A7C15L ^ hosts.size();
         for (IWireHost host : hosts) {
             long p = host.wirePos().toLong();
             long sum = 0;
             Set<WireVoxel> vs = host.wireVoxels();
-            for (WireVoxel v : vs) sum += mix(v.hashCode() * 0x100000001B3L + p);
+            for (WireVoxel v : vs) sum += mix((v.hashCode() | (long) v.storedContacts() << 20) * 0x100000001B3L + p);
             h = h * 31 + mix(p ^ sum ^ ((long) vs.size() << 40));
         }
         for (IReeDevice d : devices) {
             h = h * 31 + System.identityHashCode(d);
             for (IReeDevice.Terminal t : d.terminals()) {
                 h = h * 31 + mix(d.terminalPos(t).toLong() ^ ((long) t.socket().hashCode() << 20)
-                        ^ t.name().hashCode() ^ ((long) t.polarity().ordinal() << 60));
+                        ^ t.name().hashCode() ^ ((long) (t.polarity() == null ? -1 : t.polarity().ordinal()) << 60));
             }
         }
         return h;

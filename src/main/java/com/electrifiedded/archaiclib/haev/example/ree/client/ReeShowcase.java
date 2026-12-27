@@ -75,6 +75,15 @@ public final class ReeShowcase {
 
     private ReeShowcase() {
         String only = System.getProperty("haev.reeShots.only", "");
+        add(new Shot("demo_ladders", 105.5, Y + 2.3, 5.2, 180, 4, 13200, 8, 5, () -> server(w -> com.electrifiedded.archaiclib.haev.example.ree.ReeDemo.build(w, new BlockPos(100, Y, 0)))), only);
+        add(new Shot("demo_ladder", 103.5, Y + 2.3, 2.6, 180, 0, 13200, 1, 6, null), only);
+        add(new Shot("demo_ladder_b", 103.5, Y + 2.3, 2.6, 180, 0, 13200, 0.3, 2, null), only);
+        add(new Shot("demo_transformer", 112.3, Y + 1.9, 4.6, 180, 14, 13200, 1, 3, null), only);
+        add(new Shot("demo_pulse", 117.0, Y + 1.9, 3.2, 180, 8, 13200, 1, 6, null), only);
+        add(new Shot("demo_blowout", 121.5, Y + 1.7, 3.2, 180, 6, 13200, 1, 4, null), only);
+        add(new Shot("demo_street", 135.5, Y + 3.0, 7.5, 180, 8, 13200, 1, 3, null), only);
+        add(new Shot("demo_meter_wire", 112.75, Y + 1.5, 1.9, 180, 25, 13200, 1, 2, () -> { cmd("/gamerule sendCommandFeedback false"); cmd("/replaceitem entity @p slot.weapon.mainhand archaiclib:ree_meter"); }), only);
+        add(new Shot("demo_meter_field", 121.5, Y + 1.25, 2.0, 180, 8, 13200, 1, 2, null), only);
         add(new Shot("ladder", 0.5, Y + 1.3, 1.9, 180, 6, 13200, 6, 18, null), only);
         add(new Shot("ladder_close", 0.75, Y + 1.0, 1.6, 172, -12, 13200, 1, 10, null), only);
         add(new Shot("multiplier", 15.0, Y + 1.5, 3.6, 180, 6, 13200, 8, 14, null), only);
@@ -122,7 +131,9 @@ public final class ReeShowcase {
         if (mc.player == null || mc.world == null) return;
         mc.gameSettings.pauseOnLostFocus = false;
         if (mc.currentScreen != null) mc.displayGuiScreen(null);
-        mc.gameSettings.hideGUI = true;
+        mc.gameSettings.hideGUI = index >= shots.size() || !shots.get(index).name.startsWith("demo_meter");
+        // Plain picture: the shots are there to see the wires.
+        com.electrifiedded.archaiclib.haev.client.config.WorldShaders.horror.enabled = false;
         mc.player.capabilities.isFlying = true;
         if (wait > 0) { wait--; return; }
         switch (state) {

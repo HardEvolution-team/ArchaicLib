@@ -114,6 +114,7 @@ public class HaevModule {
     public void serverStarting(FMLServerStartingEvent event) {
         MultiblockToolBootstrap.registerCommands(event);
         event.registerServerCommand(new com.electrifiedded.archaiclib.haev.api.explosion.HaevBoomCommand());
+        event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.ReeDemo.Command());
         event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.part.SchematicCommand());
         event.registerServerCommand(new com.electrifiedded.archaiclib.haev.climate.ClimateCommand());
     }

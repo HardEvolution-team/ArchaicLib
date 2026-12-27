@@ -286,9 +286,9 @@ public final class ReeFxRenderer {
             float[] p = v.at(t);
             float heat = (float) Math.min(1, Math.log10(1 + v.amps) / 2.0);
             int n = p.length / 3;
-            for (int i = 1; i < n - 1; i += 2) {
-                flames.add(new double[]{p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0.15 + 0.35 * heat, 0.05 + 0.07 * heat,
-                        0.6 * heat * v.alive(t), (v.id * 13 + i * 7) & 1023, 0.2});
+            for (int i = 1; i < n - 1; i++) {
+                flames.add(new double[]{p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0.12 + 0.2 * heat, 0.08 + 0.09 * heat,
+                        0.09 * heat * v.alive(t), (v.id * 13 + i * 7) & 1023, 0.2});
             }
         }
         if (flames.isEmpty()) return;
@@ -448,7 +448,7 @@ public final class ReeFxRenderer {
     float flicker(ClientReeFx.ArcView v, double t) {
         if (Math.abs(v.polarity) > 0.7) return 0.96f + 0.04f * (float) noise(v.seed, 0, t * 3);
         if (v.driveHz > 1000) return 0.85f + 0.15f * rnd.nextFloat();
-        return 0.72f + 0.28f * rnd.nextFloat();
+        return 0.84f + 0.16f * (float) noise(v.seed, 0, t * 24);
     }
 
     private void drawArcs(ReeShaders sh, double t) {
@@ -466,7 +466,7 @@ public final class ReeFxRenderer {
         Tessellator tes = Tessellator.getInstance();
         BufferBuilder bb = tes.getBuffer();
         // Three layers: wide halo, glow, hot core — each a Gaussian ribbon.
-        float[][] layer = {{0.03f, 0.55f, 2.5f}, {0.009f, 2.6f, 4f}, {0.0028f, 16f, 7f}};
+        float[][] layer = {{0.026f, 0.35f, 3.5f}, {0.0085f, 1.6f, 4f}, {0.0032f, 14f, 6f}};
         for (int L = 0; L < 3; L++) {
             ReeShaders.bind(sh.arc, time, layer[L][1]);
             sh.arc.set1f("sharpness", layer[L][2]);
@@ -476,7 +476,7 @@ public final class ReeFxRenderer {
                 float heat = regime(v.amps);
                 float al = v.alive(t);
                 float flick = flicker(v, t);
-                float thick = (float) (0.6 + 1.6 * Math.min(1, Math.sqrt(v.amps) / 3));
+                float thick = (float) (0.7 + 0.8 * Math.min(1, Math.sqrt(v.amps) / 6));
                 int[] cols = arcColours(v);
                 int col = cols[L];
                 if (v.kind == 2) { // contact: a white-hot weld spot, no channel
@@ -484,7 +484,9 @@ public final class ReeFxRenderer {
                 }
                 // A low-current HV column is a wide, soft glow (the hot air around a thin channel).
                 double soft = L == 0 ? 1.6 - 0.6 * heat : L == 1 ? 1.35 - 0.35 * heat : 1;
-                double w = layer[L][0] * thick * soft * (L == 0 ? 1 + 2 * heat : 1 + heat);
+                double w = layer[L][0] * thick * soft * (1 + 0.4 * heat);
+                // Never wider than the channel is long: a millimetre spark is a point, not a disc.
+                w = Math.min(w, 0.6 * pathLength(paths.get(i)) + 0.002);
                 ribbon(bb, paths.get(i), w, col, al * flick, (int) (v.seed & 1023));
             }
             tes.draw();
@@ -498,7 +500,8 @@ public final class ReeFxRenderer {
         double[][] out = new double[(n - 1) * sub + 1][];
         double len = 0;
         for (int i = 1; i < n; i++) len += Math.sqrt(sq(p[i * 3] - p[i * 3 - 3]) + sq(p[i * 3 + 1] - p[i * 3 - 2]) + sq(p[i * 3 + 2] - p[i * 3 - 1]));
-        double amp = 0.004 + 0.012 * Math.sqrt(len) + 0.01 * Math.min(1, amps);
+        // The large bends are the simulated ones; this is only the fine shiver of the column.
+        double amp = Math.min(0.12 * len, 0.0015 + 0.009 * Math.sqrt(len) + 0.008 * Math.min(1, amps));
         // A milliamp HV arc waves slowly like a flame; a power arc writhes fast.
         double speed = 2.2 + 7 * regime(amps);
         int k = 0;
@@ -518,12 +521,18 @@ public final class ReeFxRenderer {
         int m = out.length;
         for (int i = 1; i < m - 1; i++) {
             double taper = Math.sin(Math.PI * i / (m - 1));
-            double ph = i * 0.45;
+            double ph = i * len * 16 / m;
             out[i][0] += (noise(seed, ph, t * speed) - 0.5) * 2 * amp * taper;
             out[i][1] += (noise(seed + 17, ph, t * speed) - 0.5) * 2 * amp * taper;
             out[i][2] += (noise(seed + 41, ph, t * speed) - 0.5) * 2 * amp * taper;
         }
         return out;
+    }
+
+    private static double pathLength(double[][] p) {
+        double l = 0;
+        for (int i = 1; i < p.length; i++) l += dist(p[i - 1], p[i]);
+        return l;
     }
 
     private static double[][] contactPath(float[] p) {

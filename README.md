@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.67.10 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.47.67.11 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.67.10`:
+`major.backport.port.haev`, for example `3.47.67.11`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,15 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.47.67.11
+#### Added
+- Electromagnetic Meter: voltage, current, frequency of a wire, strength and direction of the magnetic field.
+- `/reedemo`: one scene of the energy engine: ladders, transformer, pulse coils, magnetic blowout, 40 lamps.
+#### Changed
+- Energy engine: sparse solver for large networks, coils couple by their real geometry, new arc motion and graphics.
+#### Fixed
+- Arcs jumping back at every current zero; flames not lighting a gap; several gaps breaking down at once.
 
 ### 3.47.67.10
 #### Added

@@ -199,10 +199,13 @@ public sealed interface Component
                     recoverySeconds, hotVolts, initialAmps);
         }
 
+        /** Below this the column is a glow: its voltage no longer climbs as the current falls. */
+        private static final double GLOW_AMPS = 0.015;
+
         /** Channel resistance (Ayrton secant) at current {@code amps}, plus the path. */
         public double onOhms(double amps) {
             double i = Math.max(Math.abs(amps), 1e-4);
-            return Math.max(1e-3, fallVolts / i + columnWatts / (i * i) + extraOhms);
+            return Math.max(1e-3, fallVolts / i + columnWatts / (i * Math.max(i, GLOW_AMPS)) + extraOhms);
         }
 
         /** Restrike voltage {@code sinceOff} seconds after the channel went out (∞ = cold). */

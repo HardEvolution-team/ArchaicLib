@@ -218,17 +218,29 @@ public final class DischargeWorldEffects implements DischargeSink {
 
             @Override
             public double airScale(double ax, double ay, double az, double bx, double by, double bz) {
+                // Flames themselves, then what they and earlier discharges left in the air.
+                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+                int n = Math.max(1, Math.min(24, (int) Math.ceil(len / 0.06)));
+                BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
                 AirField f = AirWorldEffects.INSTANCE.fieldIfPresent(world);
-                if (f == null || f.isEmpty()) return 1;
-                double amb = WireThermal.ambientAt(world, new BlockPos(ax, ay, az).toLong());
-                return f.pathFactor(ax, ay, az, bx, by, bz, amb);
+                if (f != null && f.isEmpty()) f = null;
+                double amb = f == null ? 20 : WireThermal.ambientAt(world, new BlockPos(ax, ay, az).toLong());
+                double sum = 0;
+                for (int i = 0; i < n; i++) {
+                    double t = (i + 0.5) / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t;
+                    mp.setPos(Math.floor(x), Math.floor(y), Math.floor(z));
+                    double k = y >= 0 && y < world.getHeight() ? flameFactor(world, mp, x, y, z) : 1;
+                    if (f != null) k *= f.breakdownFactor(x, y, z, amb);
+                    sum += k;
+                }
+                return sum / n;
             }
 
             @Override
             public double minAirScale() {
                 AirField f = AirWorldEffects.INSTANCE.fieldIfPresent(world);
-                // Open flames (torches, fire) are only found along probed paths: allow a little slack.
-                return Math.min(0.6, f == null ? 1 : f.minFactor());
+                // Any flame may stand in a gap: look at gaps a flame could open.
+                return Math.min(0.15, f == null ? 1 : f.minFactor());
             }
         };
     }
@@ -317,7 +329,16 @@ public final class DischargeWorldEffects implements DischargeSink {
             }
         }
         for (Discharges.Arc a : result.arcs()) if (a.kind == Discharges.Kind.ARC) arcEffects(ws, a, seconds);
-        for (Live l : live) liveEffects(ws, l, seconds);
+        // Whoever could touch any of it at all; most of the time nobody.
+        AxisAlignedBB all = null;
+        for (Live l : live) {
+            if (l.volts() <= 6) continue;
+            Discharges.Exposed c = l.cell();
+            AxisAlignedBB b = new AxisAlignedBB(c.x(), c.y(), c.z(), c.x(), c.y(), c.z());
+            all = all == null ? b : all.union(b);
+        }
+        boolean someone = all != null && !ws.getEntitiesWithinAABB(EntityLivingBase.class, all.grow(6)).isEmpty();
+        for (Live l : live) if (someone || l.inWater()) liveEffects(ws, l, seconds);
         ReeFxNetwork.sendDischarges(ws, result);
     }
 

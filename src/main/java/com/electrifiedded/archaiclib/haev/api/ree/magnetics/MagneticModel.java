@@ -13,7 +13,13 @@ import java.util.Set;
  * resistor chain in parallel with the reactance). {@code windings} carry the turns and endpoints; the
  * self-inductance is derived by the manager at the core's current temperature, not baked in here.
  */
-public record MagneticModel(List<MagneticCore> cores, List<Winding> windings, Set<Long> interiorCells) {
+public record MagneticModel(List<MagneticCore> cores, List<Winding> windings, Set<Long> interiorCells,
+                            double[][] coupling) {
+
+    public MagneticModel(List<MagneticCore> cores, List<Winding> windings, Set<Long> interiorCells) {
+        this(cores, windings, interiorCells, new double[windings.size()][windings.size()]);
+    }
+
 
     public boolean hasCore() { return !cores.isEmpty(); }
 

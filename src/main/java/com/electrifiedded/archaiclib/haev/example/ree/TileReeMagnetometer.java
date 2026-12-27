@@ -67,7 +67,10 @@ public class TileReeMagnetometer extends TileReeDeviceBase implements ISyncedGui
         // Reset each solve; onFieldMeasured overwrites this if the grid has an energized core (it runs
         // after this in the manager). A grid that lost its core thus falls back to zero, not a stale value.
         if (world != null && !world.isRemote) {
-            fieldTesla = 0;
+            // No coil in its own network: the field at its place, whoever makes it.
+            double[] b = com.electrifiedded.archaiclib.haev.api.ree.network.ReeNetworkManager.INSTANCE.fieldAt(world,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            fieldTesla = Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
             fieldFrequencyHz = 0;
             coilCurrentAmps = 0;
             coilTurns = 0;

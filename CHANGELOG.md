@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.47.67.11
+
+Realistic energy engine:
+
+- Large networks: sparse solver, no more searches over every pair of points. 40 lamps on one line solve in about 5 ms.
+- Coils: any two coils with wire wound next to each other or on one iron core are coupled by their real geometry, also when they belong to different networks. Two coils on an iron frame are a transformer; a short DC pulse in a small coil raises a pulse in a bigger one beside it.
+- Arcs: roots slide evenly along the wires, the channel bends in long smooth waves and is pushed by magnetic fields. A mains arc no longer sees false voltage peaks at every current zero, which made it jump back to the bottom of a Jacob's ladder.
+- Of several gaps only the weakest breaks down; it takes the voltage off the others.
+- A flame anywhere between the wires lowers the breakdown voltage there: a candle lights a ladder too wide to start by itself.
+- Arc graphics: thinner channel, continuous motion, no hard-edged glow.
+- New item: Electromagnetic Meter. Look at a wire: voltage (RMS and peak), current, frequency, source power. Elsewhere: strength and direction of the magnetic field. Right-click places the second probe.
+- The magnetometer also reads fields of coils outside its own network.
+- `/reedemo` builds one scene with all of it.
+- Build script: `extra_jvm_args` works again.
+
 ## 3.47.67.10
 ### Added
 - `modern.map.MapMarks`: marks with a picture and a name on filled maps, like banners of newer versions.
