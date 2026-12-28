@@ -158,7 +158,11 @@ public final class HorrorPass {
     /** Head of renderWorldPass. {@code colors} is vanilla's light map, left untouched. */
     public static void beginWorld(int texture, int[] colors) {
         inWorld = ready();
-        if (!inWorld) return;
+        if (!inWorld) {
+            Upscale.stop();
+            return;
+        }
+        Upscale.begin();
         if (used[ring] > 0) used[ring] = 0;
         clock("world");
         modFog = 0;
@@ -174,11 +178,47 @@ public final class HorrorPass {
 
     /** Return of renderWorldPass: menus and items use vanilla light again. */
     public static void endWorld() {
+        int whole = Upscale.finish();
+        if (whole != 0 && lens.valid()) develop(whole);
         if (lightMap == 0) return;
         inWorld = false;
         vanillaLight(1, 1, 1, 0);
         lightMap = 0;
         lightColors = null;
+    }
+
+    /** The last pass on the upscaled frame: grain has to stay sharp, and edges are smooth already. */
+    private static void develop(int texture) {
+        int program = glGetInteger(GL20.GL_CURRENT_PROGRAM), active = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        int bound = glGetInteger(GL_TEXTURE_BINDING_2D), sampler = glGetInteger(GL33.GL_SAMPLER_BINDING);
+        glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(false);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(true, true, true, true);
+        GL33.glBindSampler(0, 0);
+        Minecraft mc = Minecraft.getMinecraft();
+        lens(texture, mc.getFramebuffer().framebufferWidth, mc.getFramebuffer().framebufferHeight, WorldShaders.horror.grain, 0, false);
+        glPopAttrib();
+        glBindTexture(GL_TEXTURE_2D, bound);
+        GL33.glBindSampler(0, sampler);
+        GL13.glActiveTexture(active);
+        OpenGlHelper.glUseProgram(program);
+    }
+
+    private static void lens(int texture, int w, int h, float grain, float sharpness, boolean smooth) {
+        lens.bind();
+        input(lens, "source", 0, texture);
+        lens.set2f("pixel", 1f / w, 1f / h);
+        lens.set1f("grain", grain);
+        lens.set1f("sharpness", sharpness);
+        lens.set1f("smoothing", smooth ? 1 : 0);
+        lens.set1f("frame", frame % 1024);
+        quad();
     }
 
     private static void vanillaLight(float r, float g, float b, float dull) {
@@ -269,6 +309,16 @@ public final class HorrorPass {
         cpuTime += System.nanoTime() - cpuFrom;
     }
 
+    private static boolean unlocked;
+
+    /** The first screen: by now every mod has registered its settings. */
+    @SubscribeEvent
+    public static void unlock(net.minecraftforge.client.event.GuiOpenEvent event) {
+        if (unlocked) return;
+        unlocked = true;
+        Upscale.unlockSettings();
+    }
+
     private static float haze;
 
     /**
@@ -336,12 +386,13 @@ public final class HorrorPass {
         Frame f = new Frame();
         f.proj = matrix(GL_PROJECTION_MATRIX, false);
         f.projInv = inverse(f.proj);
-        float[] offset = inverse(matrix(GL_MODELVIEW_MATRIX, false));
+        float[] whole = matrix(GL_MODELVIEW_MATRIX, false), offset = inverse(whole);
         f.view = matrix(GL_MODELVIEW_MATRIX, true);
         f.viewInv = inverse(f.view);
         double x = e.lastTickPosX + (e.posX - e.lastTickPosX) * partial + offset[12];
         double y = e.lastTickPosY + (e.posY - e.lastTickPosY) * partial + offset[13];
         double z = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partial + offset[14];
+        Upscale.camera(f.proj, f.projInv, whole, offset, x - offset[12], y - offset[13], z - offset[14], e.dimension);
         f.mx = (float) (x - camX);
         f.my = (float) (y - camY);
         f.mz = (float) (z - camZ);
@@ -510,6 +561,7 @@ public final class HorrorPass {
 
     private static void use(ShaderProgram p, Frame f, Target... all) {
         clock(p.name());
+        Upscale.pace();
         for (int i = 0; i < all.length; i++)
             GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, all[i].id, 0);
         Target to = all[0];
@@ -738,13 +790,8 @@ public final class HorrorPass {
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, output);
         glViewport(viewport.get(0), viewport.get(1), width, height);
         clock("lens");
-        lens.bind();
-        input(lens, "source", 0, ldr.id);
-        lens.set2f("pixel", 1f / width, 1f / height);
-        lens.set1f("grain", cfg.grain);
-        lens.set1f("sharpness", cfg.sharpness);
-        lens.set1f("frame", frame % 1024);
-        quad();
+        boolean small = Upscale.running();                              // then the film look follows after upscaling
+        lens(ldr.id, width, height, small ? 0 : cfg.grain, small ? 0 : cfg.sharpness, !small);
         clock(null);
 
         prevProj = f.proj;

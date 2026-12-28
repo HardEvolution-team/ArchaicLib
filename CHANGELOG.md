@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.49.68.17
+
+Upscalers and frame generation with the Horror shader (needs Exterminatus and Illuminatus):
+
+- With Horror on, the upscaler settings on the Illuminatus page work: FSR 2, FSR 3.1, DLSS and, with DLSS, frame generation. Before, they needed a shader pack of Illuminatus. Without any shaders they stay locked as before.
+- DLSS of Illuminatus beta 0.2 works again on RTX 30 cards with Cleanroom 0.7.21 (LWJGL 3.4.3), with shader packs too.
+- The world and the shader are drawn at the lower resolution. Film grain is added after upscaling; the sharpness of the upscaler replaces that of Horror.
+
 ## 3.49.68.15
 
 Faster machines (measured with the machines of the Create port, frames per second before and after):

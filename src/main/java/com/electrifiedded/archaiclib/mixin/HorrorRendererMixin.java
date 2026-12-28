@@ -27,6 +27,11 @@ public abstract class HorrorRendererMixin {
         HorrorPass.endWorld();
     }
 
+    @Inject(method = "setupCameraTransform", at = @At("HEAD"))
+    private void archaiclib$small(float partialTicks, int pass, CallbackInfo ci) {
+        com.electrifiedded.archaiclib.haev.client.shader.Upscale.viewport();
+    }
+
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void archaiclib$fog(int startCoords, float partialTicks, CallbackInfo ci) {
         HorrorPass.takeFog(farPlaneDistance);

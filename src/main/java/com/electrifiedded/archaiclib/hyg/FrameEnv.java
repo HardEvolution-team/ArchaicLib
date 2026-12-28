@@ -67,7 +67,7 @@ public final class FrameEnv {
         MAT.clear();
         GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, MAT);
         float m11 = Math.max(MAT.get(5), 1e-3f);
-        pixelScale = 2.0f / (m11 * Math.max(mc.displayHeight, 1));
+        pixelScale = 2.0f / (m11 * Math.max(com.electrifiedded.archaiclib.haev.client.shader.Upscale.scaled(mc.displayHeight), 1));
 
         Entity player = mc.player != null ? mc.player : view;
         playerX = (float) (player.lastTickPosX + (player.posX - player.lastTickPosX) * pt - camX);

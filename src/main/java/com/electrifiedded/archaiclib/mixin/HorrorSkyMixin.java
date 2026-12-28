@@ -23,6 +23,11 @@ public abstract class HorrorSkyMixin {
         ci.cancel();
     }
 
+    @Inject(method = "renderEntities", at = @At("HEAD"))
+    private void archaiclib$beforeEntities(CallbackInfo ci) {
+        com.electrifiedded.archaiclib.haev.client.shader.Upscale.beforeEntities();
+    }
+
     /**
      * Water and glass must not write depth, or there is nothing behind them to light. Hydra Dominatus leaves depth
      * writes on when it has no far terrain to draw.

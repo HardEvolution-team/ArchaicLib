@@ -1,6 +1,6 @@
 #version 330 compatibility
 in vec2 uv; out vec4 result;
-uniform sampler2D source; uniform vec2 pixel; uniform float grain, frame, sharpness;
+uniform sampler2D source; uniform vec2 pixel; uniform float grain, frame, sharpness, smoothing;
 float l(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
 vec3 at(vec2 o) { return textureLod(source, uv + o * pixel, 0.).rgb; }
 float hash(vec2 p) { vec3 h = fract(p.xyx * .1031); h += dot(h, h.yzx + 33.33); return fract((h.x + h.y) * h.z); }
@@ -11,7 +11,7 @@ void main() {
     float nw = l(at(vec2(-1., 1.))), ne = l(at(vec2(1., 1.))), sw = l(at(vec2(-1., -1.))), se = l(at(vec2(1., -1.)));
     float lm = l(m), lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se)));
     vec3 col = m;
-    if (hi - lo > max(.045, hi * .16)) {
+    if (smoothing > 0. && hi - lo > max(.045, hi * .16)) {
         vec2 d = vec2(sw + se - nw - ne, nw + sw - ne - se);
         d = vec2(-d.x, d.y) * vec2(-1., 1.);
         float r = 1. / (min(abs(d.x), abs(d.y)) + max((nw + ne + sw + se) * .03125, .0078));
