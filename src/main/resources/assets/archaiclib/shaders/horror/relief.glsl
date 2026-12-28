@@ -91,7 +91,7 @@ Relief reliefAt(vec3 ray, vec3 delta, float dist, vec3 seen, float inside) {
     r.metal = smoothstep(.15, .42, b.a) * (1. - r.glow);
     vec3 tint = texelFetch(kinds, row + ivec2(3, 0), 0).rgb;
     if ((flags & 4) != 0) { tint *= meadow; r.metal = 0.; }
-    r.color *= mix(texelFetch(kinds, row + ivec2(2, 0), 0).rgb, tint, smoothstep(.05, .25, b.a) * (1. - r.glow));
+    r.color *= mix(texelFetch(kinds, row + ivec2(2, 0), 0).rgb, tint, smoothstep(.05, .25, b.a));
     vec2 cell2 = floor(r.uv);
     r.uv = t;
     if (!r.endless) r.uv = clamp(t, cell2 + .002, cell2 + .998);

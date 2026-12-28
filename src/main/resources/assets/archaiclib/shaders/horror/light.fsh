@@ -165,6 +165,7 @@ void main() {
     bumped = normalize(mix(bumped, n, puddle));
     // Polished stone, ice and metal blocks.
     float polished = step(.95, kind) * step(kind, .97) * inside, metal = step(.91, kind) * step(kind, .93) * inside;
+    if (m.on) metal *= step(.8, m.metal);      // machines of iron: only bare metal of their picture is a mirror
     rough = mix(rough, .20, max(polished, metal));
     bumped = normalize(mix(bumped, n, .75 * max(polished, metal)));
 

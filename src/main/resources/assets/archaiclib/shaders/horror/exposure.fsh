@@ -14,6 +14,6 @@ void main() {
     float want = clamp(.17 * pow(mean / .17, .34) / mean, .45, 11.);
     float was = textureLod(history, vec2(.5), 0.).r;
     if (reset > .5 || !(was > 0.)) was = want;
-    float speed = want < was ? 2.6 : .9;
+    float speed = want < was ? 4.5 : 1.8;
     result = vec4(mix(was, want, 1. - exp(-delta * speed)), 0., 0., 1.);
 }

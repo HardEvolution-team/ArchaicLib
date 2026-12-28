@@ -64,6 +64,9 @@ public final class GothicPack implements IResourcePack {
     public record Texture(String name, Picture picture, int mode, float[] plain, float[] tinted) {
         /** The tinted part has the colour of the biome. */
         public boolean biome() { return mode == 1; }
+
+        /** Textures with the same one look the same. */
+        List<Object> look() { return List.of(picture.name, mode, plain[0], plain[1], plain[2], tinted[0], tinted[1], tinted[2]); }
     }
 
     private static final int OVERLAY = 2;
@@ -138,7 +141,8 @@ public final class GothicPack implements IResourcePack {
                     if (!domain.equals("minecraft") && !Loader.isModLoaded(domain)) continue;
                     float[] f = new float[6];
                     for (int i = 0; i < 6; i++) f[i] = Float.parseFloat(p[4 + i]);
-                    TEXTURES.put(p[1], new Texture(p[1], PICTURES.get(p[2]), Integer.parseInt(p[3]), new float[]{f[0], f[1], f[2]}, new float[]{f[3], f[4], f[5]}));
+                    String name = p[1].replace("%20", " ");
+                    TEXTURES.put(name, new Texture(name, PICTURES.get(p[2]), Integer.parseInt(p[3]), new float[]{f[0], f[1], f[2]}, new float[]{f[3], f[4], f[5]}));
                     DOMAINS.add(domain);
                 }
             }
@@ -155,10 +159,15 @@ public final class GothicPack implements IResourcePack {
         Map<Picture, List<GothicSprite>> byPicture = new HashMap<>();
         Map<String, GothicSprite> all = new HashMap<>();
         Map<Picture, Integer> uses = new HashMap<>();
-        for (Texture t : TEXTURES.values()) uses.merge(t.picture, 1, Integer::sum);
-        for (Texture t : TEXTURES.values()) {
-            // A picture in many colours is a plain one: half the size keeps the atlas small.
-            GothicSprite s = new GothicSprite(t, uses.get(t.picture) > 8 ? resolution / 2 : resolution);
+        Map<List<Object>, List<Texture>> looks = new LinkedHashMap<>();
+        for (Texture t : TEXTURES.values()) looks.computeIfAbsent(t.look(), k -> new ArrayList<>()).add(t);
+        for (List<Texture> l : looks.values()) uses.merge(l.get(0).picture, 1, Integer::sum);
+        for (List<Texture> l : looks.values()) {
+            Texture t = l.get(0);
+            // A picture in many colours is a plain one: a smaller size keeps the atlas small.
+            int n = uses.get(t.picture);
+            GothicSprite s = new GothicSprite(t, n > 24 ? resolution / 4 : n > 8 ? resolution / 2 : resolution);
+            for (int i = 1; i < l.size(); i++) all.put(l.get(i).name, new GothicSprite(l.get(i), s));
             all.put(t.name, s);
             byPicture.computeIfAbsent(t.picture, k -> new ArrayList<>()).add(s);
         }
@@ -193,7 +202,9 @@ public final class GothicPack implements IResourcePack {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void stitched(TextureStitchEvent.Post e) {
-        if (e.getMap() == Minecraft.getMinecraft().getTextureMapBlocks()) for (GothicSprite s : sprites.values()) s.release();
+        if (e.getMap() != Minecraft.getMinecraft().getTextureMapBlocks()) return;
+        for (GothicSprite s : sprites.values()) s.join();
+        for (GothicSprite s : sprites.values()) s.release();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

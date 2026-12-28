@@ -56,7 +56,7 @@ final class LightVolume implements IWorldEventListener {
     /** Check sum of what the textures hold for every slot. */
     private final long[] sums = new long[SLOTS];
     private final java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-    private final ByteBuffer stuffs = BufferUtils.createByteBuffer(4096);
+    private final ByteBuffer stuffs = BufferUtils.createByteBuffer(8192);
     private int texture, tints, skips, stuff, refresh, waterSections;
 
     LightVolume() {
@@ -178,8 +178,8 @@ final class LightVolume implements IWorldEventListener {
         empty.flip();
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL_RGBA8, 256, 128, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, empty);
         stuff = exact();
-        empty.clear().limit(256 * 128 * 256);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8UI, 256, 128, 256, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, empty);
+        empty.clear().limit(256 * 128 * 256 * 2);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R16UI, 256, 128, 256, 0, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT, empty);
         skips = exact();
         empty.clear();
         while (empty.position() < 256 * 128 * 256) empty.put(NOTHING);
@@ -242,7 +242,8 @@ final class LightVolume implements IWorldEventListener {
                     a = (byte) (p.level * 17);
                 }
                 int kind = p.kind;
-                if (p.stuff != 0) stuffs.put(z << 8 | y << 4 | x, p.stuff);
+                short stuff = p.asks ? ReliefTextures.placed(state, world, new BlockPos(ax << 4 | x, ay << 4 | y, az << 4 | z)) : p.stuff;
+                if (stuff != 0) stuffs.putShort((z << 8 | y << 4 | x) * 2, stuff);
                 wet |= kind == BlockPaint.WATER;
                 glass |= kind == BlockPaint.GLASS;
                 kinds[z << 8 | y << 4 | x] = (byte) (kind == 0 ? 0 : kind == BlockPaint.WATER ? WET : kind == BlockPaint.GLASS ? CASTER | GLASS : CASTER);
@@ -279,7 +280,7 @@ final class LightVolume implements IWorldEventListener {
                 16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, jumps);
         glBindTexture(GL12.GL_TEXTURE_3D, stuff);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (ax & W - 1) << 4, (ay & H - 1) << 4, (az & W - 1) << 4,
-                16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_BYTE, stuffs);
+                16, 16, 16, GL30.GL_RED_INTEGER, GL_UNSIGNED_SHORT, stuffs);
         glBindTexture(GL12.GL_TEXTURE_3D, texture);
     }
 

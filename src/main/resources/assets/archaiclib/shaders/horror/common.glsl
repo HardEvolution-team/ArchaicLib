@@ -17,7 +17,7 @@ uniform vec4 weather;             // rain, wetness, lightning, night
 uniform vec4 lamp;                // colour of the held light (rgb), brightness
 uniform vec4 medium;              // 0 air, 1 water, 2 lava, 3 blind | sky at the eye | fog amount | fog of other mods
 uniform vec2 pixel;               // 1 / full resolution
-uniform float pace;               // length of this frame, 1 = a sixtieth of a second
+uniform float pace;               // length of this frame, 1 = a sixtieth of a second, at most 4
 uniform float time, frame, hasSky, flicker, quality, rangeBlocks, hasWater, lampCount, farRange;
 uniform float movers;             // lamps that are no blocks, such as dropped torches: the last 16 places of lampData
 
@@ -332,8 +332,8 @@ ivec2 tracedAt(out vec2 f) {
     f = fract(g);
     return ivec2(floor(g));
 }
-// Weight of the history: w at 60 frames per second, the same time to settle at more.
-float keep(float w) { return pow(w, clamp(pace, .3, 1.)); }
+// Weight of the history: w at 60 frames per second, the same time to settle at any other rate.
+float keep(float w) { return pow(w, clamp(pace, .3, 4.)); }
 
 // Clear air behind the clouds.
 vec3 skyBase(vec3 ray) {

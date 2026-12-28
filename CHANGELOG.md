@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.47.68.15
+
+Horror shader:
+
+- Light no longer lags behind: beams, fog around lamps and light on surfaces leave far less of a trail when you move, and beams are no longer smeared over near walls. The fog is computed for every pixel of its map in every frame and follows the distance of the light itself.
+- A lamp that is switched off goes dark at once instead of fading for half a second; the eye gets used to the dark and to light faster.
+- The same at low frame rates: old light is forgotten by time, not by frames.
+- Machines of iron with a picture of the Gothic pack no longer mirror the world over their whole front.
+
+Gothic texture pack:
+
+- 34 new pictures, most of them for machines: casings, louvres, fire boxes, vials, fans, presses, saws, retorts, church windows, rose windows, screens, accumulators, cut stones, electrodes, solar panels; also drawers, chests, scaffolds, glazed terracotta and the enchanting table. 132 pictures for 3050 textures instead of 98 for 554.
+- Nearly all machines, generators, storages and transformers of IC2, blocks of Applied Energistics 2 and its addons, machines of Mekanism, Thermal Expansion, Ender IO, Draconic Evolution, Advanced Solar Panels, IC2 What The Hell, Storage Drawers. The casing has the colour of the original, light has its brightest colour; running machines glow, idle ones are dark.
+- Relief on blocks whose look is kept in their tile entity (machines, cables of light in ME controllers), on the right side and in the right state.
+- Textures that look the same share one place in the atlas.
+
 ## 3.47.68.14
 
 For developers: `crafting.RecipePrices`, prices of all items derived from the prices of raw materials through crafting and smelting recipes. The work is linear in the number of recipes and runs a slice per tick, so it is safe in packs with tens of thousands of recipes.

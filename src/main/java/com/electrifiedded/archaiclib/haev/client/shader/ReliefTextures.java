@@ -8,6 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraftforge.common.property.IExtendedBlockState;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -33,11 +36,13 @@ import static org.lwjgl.opengl.GL11.*;
  * block's model, so blocks of any mod work.
  */
 final class ReliefTextures {
-    private static final int HALF = GothicPack.SIZE / 2, A_FRAME = 3, FACE = 4, ROW = 6 * FACE, S3TC_SRGB_DXT5 = 0x8C4F;
+    private static final int HALF = GothicPack.SIZE / 2, A_FRAME = 3, FACE = 4, ROW = 6 * FACE, ROWS = 4096, S3TC_SRGB_DXT5 = 0x8C4F;
 
     /** Rows of the table that are taken, by their content. Number 0 = nothing of ours. */
     private static final Map<List<Float>, Integer> KINDS = new HashMap<>();
-    private static final FloatBuffer TABLE = BufferUtils.createFloatBuffer(256 * ROW * 4);
+    private static final FloatBuffer TABLE = BufferUtils.createFloatBuffer(ROWS * ROW * 4);
+    /** Numbers of blocks with a tile entity, by everything their model is chosen from. */
+    private static final Map<Object, Short> PLACED = new HashMap<>();
     private static final Map<String, Integer> LAYERS = new HashMap<>();
     private static boolean known, changed;
 
@@ -50,6 +55,7 @@ final class ReliefTextures {
     /** Forgets what the blocks look like, after the resources have changed. */
     static void reset() {
         KINDS.clear();
+        PLACED.clear();
         LAYERS.clear();
         known = false;
     }
@@ -61,8 +67,31 @@ final class ReliefTextures {
         for (GothicPack.Picture p : GothicPack.reliefs()) LAYERS.put(p.name(), LAYERS.size());
     }
 
+    /** The same for a block in the world whose tile entity knows how it looks: machines have their sides and their fire there. */
+    static short placed(IBlockState state, World world, BlockPos at) {
+        if (!GothicPack.active()) return 0;
+        try {
+            state = state.getBlock().getExtendedState(state.getActualState(world, at), world, at);
+            Object key = state;
+            if (state instanceof IExtendedBlockState e) {
+                List<Object> all = new ArrayList<>();
+                all.add(e.getClean());
+                all.add(new HashMap<>(e.getUnlistedProperties()));
+                key = all;
+            }
+            Short known = PLACED.get(key);
+            if (known == null) {
+                if (PLACED.size() > 16384) PLACED.clear();              // a mod with something new in every state
+                PLACED.put(key, known = code(state));
+            }
+            return known;
+        } catch (Throwable t) {                                         // a block that cannot stand being asked: no relief
+            return 0;
+        }
+    }
+
     /** Number of the row in the table that describes this block, 0 = it shows nothing of ours. */
-    static byte code(IBlockState state) {
+    static short code(IBlockState state) {
         if (!GothicPack.active()) return 0;
         layers();
         IBakedModel model = Minecraft.getMinecraft().getBlockRendererDispatcher().getModelForState(state);
@@ -72,15 +101,20 @@ final class ReliefTextures {
         for (EnumFacing side : EnumFacing.VALUES) {
             float best = 0, within = 0;
             float[] face = null;
+            boolean covered = false;
             for (List<BakedQuad> quads : Arrays.asList(model.getQuads(state, side, 0), loose)) for (BakedQuad q : quads) {
-                float[] f = q.getFace() == side ? face(q, side) : null;
+                if (q.getFace() != side) continue;
+                GothicPack.Texture t = q.getSprite() == null ? null : GothicPack.texture(q.getSprite().getIconName());
+                // Something else on the same plane, a lamp or a sign: the relief would hide it.
+                if (t == null) covered |= quads != loose && whole(q);
+                float[] f = face(q, side);
                 if (f != null && f[3] > .01f) within = f[3];
                 if (f != null && f[16] > best + .001f) {
                     best = f[16];
                     face = f;
                 }
             }
-            if (face == null) continue;
+            if (face == null || covered) continue;
             if (within > 0 && face[3] < .01f) {                         // stairs: one plane at the border, one inside
                 face[2] += 2;
                 face[3] = within;
@@ -93,12 +127,22 @@ final class ReliefTextures {
         for (float v : row) key.add(v);
         Integer code = KINDS.get(key);
         if (code == null) {
-            if (KINDS.size() >= 255) return 0;
+            if (KINDS.size() >= ROWS - 1) return 0;
             KINDS.put(key, code = KINDS.size() + 1);
             for (int i = 0; i < row.length; i++) TABLE.put(code * ROW * 4 + i, row[i]);
             changed = true;
         }
-        return code.byteValue();
+        return code.shortValue();
+    }
+
+    private static boolean whole(BakedQuad q) {
+        int[] v = q.getVertexData();
+        float wide = 0;
+        for (int i = 0; i < 3; i++) {
+            float a = Float.intBitsToFloat(v[i]), b = Float.intBitsToFloat(v[v.length / 2 + i]);
+            wide = Math.max(wide, Math.abs(a - b));
+        }
+        return wide > .4f;
     }
 
     /**
@@ -176,7 +220,7 @@ final class ReliefTextures {
         } else glBindTexture(GL_TEXTURE_2D, table);
         if (changed) {
             TABLE.clear();
-            glTexImage2D(GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, ROW, 256, 0, GL_RGBA, GL_FLOAT, TABLE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, ROW, ROWS, 0, GL_RGBA, GL_FLOAT, TABLE);
             changed = false;
         }
         GL13.glActiveTexture(paintUnit);

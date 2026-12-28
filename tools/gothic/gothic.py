@@ -580,11 +580,11 @@ def finish(name, m):
     half = lambda a: np.clip(a, 0, 1).reshape(S // 2, 2, S // 2, 2).mean((1, 3))
     def save(suffix, img, q, sub):
         Image.fromarray((img * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f"{name}_{suffix}.jpg"), quality=q, subsampling=sub, optimize=True, progressive=True)
-    if depth == 0 or name in SOFT: c = np.clip(c, 0, 1).reshape(S // 2, 2, S // 2, 2, 3).mean((1, 3))
+    if len(c) == S and (depth == 0 or name in SOFT): c = np.clip(c, 0, 1).reshape(S // 2, 2, S // 2, 2, 3).mean((1, 3))
     save("c", c, 74 if len(c) < S else 62, 2)
     save("n", np.stack([half(.5 - dx * q * .5), half(.5 - dy * q * .5), half(m.r)], -1), 58, 0)
     save("m", np.stack([half(h), half(metal), half(getattr(m, "a", np.ones((S, S), np.float32)))], -1), 72, 0)
-    np.save(os.path.join(MEANS, name), means(c, metal))
+    np.save(os.path.join(MEANS, name), means(c, metal if len(c) == S else half(metal)))
 
 
 def means(c, metal):
@@ -596,8 +596,8 @@ def means(c, metal):
 
 def depth_of(name):
     if name in DEPTH: return DEPTH[name], name in ENDLESS
-    from blocks import MORE
-    return MORE[name][1], bool(MORE[name][2])
+    from machines import MACHINES, MORE
+    return (MORE | MACHINES)[name][1], bool((MORE | MACHINES)[name][2])
 
 
 def flame(frames=16, n=256):
@@ -630,17 +630,17 @@ def work(name):
     if name == "flame": flame()
     elif name in ALL: finish(name, ALL[name]())
     else:
-        from blocks import MORE
-        finish(name, MORE[name][0](Mat()))
+        from machines import MACHINES, MORE
+        finish(name, (MORE | MACHINES)[name][0](Mat()))
     return name
 
 
 if __name__ == "__main__":
-    from blocks import MORE
+    from machines import MACHINES, MORE
     os.makedirs(OUT, exist_ok=True); os.makedirs(MEANS, exist_ok=True)
     from concurrent.futures import ProcessPoolExecutor, as_completed
     with ProcessPoolExecutor(int(os.environ.get("JOBS", 6))) as pool:
-        jobs = {pool.submit(work, n): n for n in sys.argv[1:] or [*ALL, "flame", *MORE]}
+        jobs = {pool.submit(work, n): n for n in sys.argv[1:] or [*ALL, "flame", *MORE, *MACHINES]}
         for j in as_completed(jobs):
             try: print(j.result(), flush=True)
             except Exception as e: print("FAILED", jobs[j], repr(e), flush=True)

@@ -56,8 +56,8 @@ public final class HorrorPass {
             clouds = program("clouds"), light = program("light"), composite = program("composite"),
             down = program("down"), up = program("up"), exposure = program("exposure"),
             grade = program("final"), lens = program("lens"), settle = program("settle"), gloss = program("gloss"),
-            softFog = soften(0), softClouds = soften(1), softGloss = soften(2);
-    private static final ShaderProgram[] ALL = {distance, gi, blur, fog, clouds, light, composite, down, up, exposure, grade, lens, settle, gloss, softFog, softClouds, softGloss};
+            settleFog = program("haze"), softClouds = soften(1), softGloss = soften(2);
+    private static final ShaderProgram[] ALL = {distance, gi, blur, fog, clouds, light, composite, down, up, exposure, grade, lens, settle, gloss, settleFog, softClouds, softGloss};
     private static final int BLOOM = 6, UNITS = 22, LIGHTS = 4;
 
     /** Units that hold 3D textures and arrays, the others hold flat ones. */
@@ -101,18 +101,19 @@ public final class HorrorPass {
         }
     }
 
-    private static Target lit, hdr, ldr, linear, fogTrace, cloudTrace, glossTrace;
+    private static Target lit, hdr, ldr, linear, fogTrace, fogPlace, cloudTrace, glossTrace;
     private static float lastMedium;
     private static final Target[] fogMap = new Target[2], cloudMap = new Target[2], glossMap = new Target[2], giTrace = new Target[LIGHTS],
             eye = new Target[2], giSoft = new Target[LIGHTS], giTemp = new Target[LIGHTS], chain = new Target[BLOOM], chainUp = new Target[BLOOM];
 
     /** Two frames of: occlusion and distance, sunlight, lamp light, direction of lamp light. */
     private static final Target[][] giMap = new Target[2][LIGHTS];
-    private static final IntBuffer oneBuffer = BufferUtils.createIntBuffer(1), allBuffers = BufferUtils.createIntBuffer(LIGHTS);
+    private static final IntBuffer oneBuffer = BufferUtils.createIntBuffer(1), allBuffers = BufferUtils.createIntBuffer(LIGHTS), twoBuffers = BufferUtils.createIntBuffer(2);
     static {
         oneBuffer.put(GL30.GL_COLOR_ATTACHMENT0).flip();
         for (int i = 0; i < LIGHTS; i++) allBuffers.put(GL30.GL_COLOR_ATTACHMENT0 + i);
         allBuffers.flip();
+        twoBuffers.put(GL30.GL_COLOR_ATTACHMENT0).put(GL30.GL_COLOR_ATTACHMENT0 + 1).flip();
     }
 
     private HorrorPass() {}
@@ -248,7 +249,7 @@ public final class HorrorPass {
             glDisable(GL_SCISSOR_TEST);
             glColorMask(true, true, true, true);
             glColor4f(1, 1, 1, 1);
-            if (w != width || h != height || fbo == 0 || fogScale != (WorldShaders.horror.quality > 1 ? 3 : 4)) allocate(w, h);
+            if (w != width || h != height || fbo == 0 || fogScale != (WorldShaders.horror.quality > 1 ? 4 : 5)) allocate(w, h);
             capture(target);
             draw(mc, event.getPartialTicks(), target);
         } finally {
@@ -528,7 +529,7 @@ public final class HorrorPass {
         p.set1i("skips", 13);
         int turn = frame & 3;
         p.set2f("part", turn == 1 || turn == 2 ? 1 : 0, turn & 1);
-        p.set1f("pace", Math.max(.05f, Math.min(1, f.delta * 60)));
+        p.set1f("pace", Math.max(.05f, Math.min(4, f.delta * 60)));
         p.set1f("lampCount", volume.lampCount());
         p.set1f("movers", moverCount);
         p.set1f("farRange", f.farRange);
@@ -654,10 +655,18 @@ public final class HorrorPass {
         GL20.glDrawBuffers(oneBuffer);
         detach();
 
-        use(fog, f, fogTrace);
-        size(fog, fogMap[now]);
+        GL20.glDrawBuffers(twoBuffers);
+        use(fog, f, fogTrace, fogPlace);
         quad();
-        soften(softFog, f, fogTrace, fogMap[now], fogMap[old], giMap[old][0], !fresh && lastMedium == f.medium);
+        GL20.glDrawBuffers(oneBuffer);
+        detach();
+        use(settleFog, f, fogMap[now]);
+        input(settleFog, "source", 4, fogTrace.id);
+        input(settleFog, "places", 11, fogPlace.id);
+        input(settleFog, "history", 5, fogMap[old].id);
+        input(settleFog, "surfaces", 10, giMap[old][0].id);
+        settleFog.set1f("settled", !fresh && lastMedium == f.medium ? 1 : 0);
+        quad();
         lastMedium = f.medium;
         use(clouds, f, cloudTrace);
         size(clouds, cloudMap[now]);
@@ -850,7 +859,7 @@ public final class HorrorPass {
         deleteTargets();
         width = w;
         height = h;
-        fogScale = WorldShaders.horror.quality > 1 ? 3 : 4;
+        fogScale = WorldShaders.horror.quality > 1 ? 4 : 5;
         fbo = GL30.glGenFramebuffers();
         color = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, color);
@@ -878,7 +887,8 @@ public final class HorrorPass {
             glossMap[i] = new Target(w / 2, h / 2, half);
             eye[i] = new Target(1, 1, half);
         }
-        fogTrace = quarter(fogMap[0]);
+        fogTrace = new Target(w / fogScale, h / fogScale, half);
+        fogPlace = new Target(w / fogScale, h / fogScale, GL30.GL_R16F);
         cloudTrace = quarter(cloudMap[0]);
         glossTrace = quarter(glossMap[0]);
         for (int i = 0; i < BLOOM; i++) {
@@ -904,10 +914,10 @@ public final class HorrorPass {
         glDeleteTextures(depth);
         fbo = color = depth = width = height = 0;
         delete(lit, hdr, ldr);
-        delete(linear, fogTrace, cloudTrace, glossTrace);
+        delete(linear, fogTrace, fogPlace, cloudTrace, glossTrace);
         delete(giTrace);
         delete(glossMap);
-        fogTrace = cloudTrace = glossTrace = linear = lit = hdr = ldr = null;
+        fogTrace = fogPlace = cloudTrace = glossTrace = linear = lit = hdr = ldr = null;
         delete(giSoft);
         delete(giTemp);
         delete(giMap[0]);

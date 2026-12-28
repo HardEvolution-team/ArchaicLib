@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.68.14 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.47.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.68.14`:
+`major.backport.port.haev`, for example `3.47.68.15`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,22 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.47.68.15
+
+Horror shader:
+
+- Light no longer lags behind: beams, fog around lamps and light on surfaces leave far less of a trail when you move, and beams are no longer smeared over near walls. The fog is computed for every pixel of its map in every frame and follows the distance of the light itself.
+- A lamp that is switched off goes dark at once instead of fading for half a second; the eye gets used to the dark and to light faster.
+- The same at low frame rates: old light is forgotten by time, not by frames.
+- Machines of iron with a picture of the Gothic pack no longer mirror the world over their whole front.
+
+Gothic texture pack:
+
+- 34 new pictures, most of them for machines: casings, louvres, fire boxes, vials, fans, presses, saws, retorts, church windows, rose windows, screens, accumulators, cut stones, electrodes, solar panels; also drawers, chests, scaffolds, glazed terracotta and the enchanting table. 132 pictures for 3050 textures instead of 98 for 554.
+- Nearly all machines, generators, storages and transformers of IC2, blocks of Applied Energistics 2 and its addons, machines of Mekanism, Thermal Expansion, Ender IO, Draconic Evolution, Advanced Solar Panels, IC2 What The Hell, Storage Drawers. The casing has the colour of the original, light has its brightest colour; running machines glow, idle ones are dark.
+- Relief on blocks whose look is kept in their tile entity (machines, cables of light in ME controllers), on the right side and in the right state.
+- Textures that look the same share one place in the atlas.
 
 ### 3.47.68.14
 

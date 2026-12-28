@@ -20,7 +20,10 @@ public final class GothicSprite extends TextureAtlasSprite {
     public static final int SMALL = 32;
 
     private final GothicPack.Texture texture;
+    private static final int SPOT = 16;
+
     private final int side;
+    private GothicSprite twin;
     private volatile int[][] levels;
     private volatile SoftReference<int[][]> old = new SoftReference<>(null);
     private volatile int[] small;
@@ -33,6 +36,16 @@ public final class GothicSprite extends TextureAtlasSprite {
         this.side = side;
         width = height = side;
     }
+
+    /** Looks like another one: takes only a few pixels in the atlas and points to the place of the other once that is known. */
+    GothicSprite(GothicPack.Texture texture, GothicSprite twin) {
+        super(texture.name());
+        this.texture = texture;
+        this.twin = twin;
+        side = width = height = SPOT;
+    }
+
+    void join() { if (twin != null) copyFrom(twin); }
 
     int side() { return side; }
 
@@ -66,6 +79,10 @@ public final class GothicSprite extends TextureAtlasSprite {
     }
 
     private int[][] levels() {
+        if (twin != null) {
+            int[][] all = twin.levels();
+            return java.util.Arrays.copyOfRange(all, Math.max(0, all.length - 1 - Integer.numberOfTrailingZeros(SPOT)), all.length);
+        }
         int[][] l = levels;
         if (l == null) l = old.get();
         if (l == null) {
@@ -92,6 +109,7 @@ public final class GothicSprite extends TextureAtlasSprite {
 
     /** {@link #SMALL} pixels wide and high. */
     public int[] small() {
+        if (twin != null) return twin.small();
         if (small == null) levels();
         return small;
     }

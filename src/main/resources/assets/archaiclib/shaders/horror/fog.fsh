@@ -1,9 +1,8 @@
 #version 330 compatibility
 #include "horror/common.glsl"
-uniform vec2 full;
+layout(location = 1) out vec4 place;      // r = how far away most of this light is
 // Air lit from inside: moon shafts, glow around fire, the held light. rgb = light, a = what still passes.
 void main() {
-    vec2 uv = tracedUv(full);
     float depth = textureLod(depthMap, uv, 0.).r;
     vec3 ray = rayAt(uv);
     float dist = isSky(depth) ? 3000. : length(viewAt(uv));
@@ -14,8 +13,8 @@ void main() {
     float through = 1.;
     bool wet = medium.x > .5 && medium.x < 1.5, lava = medium.x > 1.5 && medium.x < 2.5, blind = medium.x > 2.5;
     float reach = min(dist, wet ? 30. : 84.);
-    int count = 9 + int(quality) * 4;
-    float last = 0.;
+    int count = 14 + int(quality) * 5;
+    float last = 0., far1 = 0., mass = 1.e-6;
     vec3 air = mix(horizon, skyAmbient * .32, .5) + duskColor * .10;
     for (int i = 0; i < count; i++) {
         float f = (float(i) + 1.) / float(count);
@@ -66,9 +65,9 @@ void main() {
                     else pick = (pick - w / total) / (1. - w / total);
                 }
                 if (total > 1.e-4) {
-                    float far1 = max(length(one.to), 1.e-3);
+                    float len1 = max(length(one.to), 1.e-3);
                     glow = limited(power * total / max(gray(power), 1.e-5), 5.);
-                    if (far1 > one.size && gray(glow) * through * d > 1.e-6) glow *= traceLight(p, one.to / far1, far1 - one.size, 16);
+                    if (len1 > one.size && gray(glow) * through * d > 1.e-6) glow *= traceLight(p, one.to / len1, len1 - one.size, 16);
                 }
                 light += glow * .45;
             } else {
@@ -79,7 +78,9 @@ void main() {
         vec3 toLamp = ray * t;
         light += lamp.rgb * lamp.w * .16 / (1.2 + dot(toLamp, toLamp) * .55);
         float pass = exp(-d * step1);
-        sum += light * through * (1. - pass);
+        vec3 part1 = light * through * (1. - pass);
+        sum += part1;
+        far1 += t * gray(part1); mass += gray(part1);
         through *= pass;
     }
     // Distance beyond the marched part.
@@ -97,9 +98,12 @@ void main() {
         }
         float pass = exp(-thick * len);
         vec3 light = hasSky > .5 ? air + sunColor * phase * .28 : dimension * .55;
-        sum += light * through * (1. - pass);
+        vec3 part1 = light * through * (1. - pass);
+        sum += part1;
+        far1 += (reach + min(rest, 1. / max(thick, 1.e-4)) * .5) * gray(part1); mass += gray(part1);
         through *= pass;
     }
     if (medium.x > .5 && rest > 0.) through = 0.;
     result = vec4(sum, through);
+    place = vec4(mass > 2.e-6 ? far1 / mass : min(dist, 28.), 0., 0., 1.);
 }
