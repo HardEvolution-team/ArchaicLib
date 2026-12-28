@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.53.68.17
+
+First person arms for ports of XNA games:
+
+- `modern.model.SkinRig`, `modern.client.SkinRigRenderer`: skinned characters whose pose is computed while the game runs: clips, blending of single bones, turns of bones.
+- `GunClient.view`: a gun can draw its own first person view and gets the times of the last shot, reload and draw.
+
+## 3.52.68.17
+
+XNA games for ports:
+
+- `modern.model.BakedSkin`, `modern.client.BakedSkinRenderer`: meshes with bone matrices baked for every frame (XNA SkinningDataX), and static meshes.
+- `modern.weapon` (`GunSpec`, `ItemGun`, `GunNet`) and `modern.client.GunClient`: fire arms with magazine, reload, ray or explosive shots, their model in the hand and in the inventory.
+- `modern.entity.BakedChaser`, `modern.client.RenderBakedChaser`: a monster drawn from a baked skin.
+
 ## 3.51.68.17
 
 Particles of Unity games for ports:
