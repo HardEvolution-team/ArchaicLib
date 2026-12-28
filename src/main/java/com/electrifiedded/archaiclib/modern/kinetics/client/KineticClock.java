@@ -12,12 +12,15 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 /** Client ticks that stand still in the pause menu; world time would jump whenever the server corrects it. */
 public final class KineticClock {
     private static int ticks;
+    /** all client ticks, also in the pause menu */
+    static int count;
     private static boolean on;
 
     static synchronized void install() { if (!on) { on = true; MinecraftForge.EVENT_BUS.register(new KineticClock()); } }
 
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) count++;
         // 1728000 is a multiple of a full turn for every whole rpm
         if (e.phase == TickEvent.Phase.END && !Minecraft.getMinecraft().isGamePaused()) ticks = (ticks + 1) % 1728000;
     }

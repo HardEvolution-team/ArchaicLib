@@ -46,6 +46,7 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
 
     /** The block state of this part; still known while the block is being removed. */
     public IBlockState rotorState() {
+        if (seen) return cachedState;
         if (world != null && !isInvalid() && world.isBlockLoaded(pos)) {
             IBlockState s = world.getBlockState(pos);
             if (s.getBlock() instanceof IRotor) cachedState = s;
@@ -53,13 +54,33 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         return cachedState != null ? cachedState : net.minecraft.init.Blocks.AIR.getDefaultState();
     }
 
+    /** client, drawing: the state and the light, looked up once a tick */
+    private boolean seen;
+    public int seenTick = -1, seenLight;
+    public final void seen(int tick, int light) {
+        seen = false;
+        rotorState();
+        seen = cachedState != null;
+        seenTick = tick;
+        seenLight = light;
+    }
+    @Override public void updateContainingBlockInfo() { super.updateContainingBlockInfo(); seen = false; }
+    @Override public void setPos(BlockPos p) { super.setPos(p); seen = false; box = null; }
+
     public float generatedSpeed() { return 0; }
     public boolean isGenerator() { return generatedSpeed() != 0; }
     /** rpm the part really turns with */
     public float speed() { return overstressed ? 0 : rpm; }
     /** rpm without regard to overstress */
     public float theoreticalSpeed() { return rpm; }
-    void setSpeed(float s) { rpm = s; }
+    void setSpeed(float s) {
+        if (rpm == s) return;
+        rpm = s;
+        if (network == null) return;
+        // the stress goes with the speed
+        KineticNetwork n = KineticNetworks.get(world, network);
+        if (n != null) n.dirty = networkDirty = true;
+    }
     /** client: on a moving contraption, where no network drives it */
     public void show(float s) { rpm = s; overstressed = false; }
     public boolean hasSource() { return source != null; }
@@ -165,7 +186,8 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         capacity = cap;
         stress = str;
         networkSize = size;
-        markDirty();
+        // only the saved numbers changed; a whole markDirty would look for comparators around each part of the network
+        world.markChunkDirty(pos, this);
         boolean over = KineticConfig.stress && cap < str;
         if (over == overstressed) return;
         float before = speed();
@@ -217,9 +239,9 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         if (attachPending) attach();
         if (isInvalid()) return;
         if (age < 5) age++;
-        if (validation-- <= 0) { validation = KineticConfig.validationTicks; validateSource(); }
+        if (validation-- <= 0) { validation = KineticConfig.validationTicks - Math.floorMod(pos.hashCode(), KineticConfig.validationTicks / 4 + 1); validateSource(); }
         if (flicker > 0) flicker--;
-        if (networkDirty) { networkDirty = false; if (hasNetwork()) net().update(); }
+        if (networkDirty) { networkDirty = false; if (hasNetwork()) net().updateIfDirty(); }
         kineticTick();
         if (syncPending && !isInvalid()) { syncPending = false; sendNow(); }
     }
@@ -253,6 +275,7 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         boolean first = !isInvalid();
         if (first && world != null && !world.isRemote) rotorState();
         super.invalidate();
+        seen = false;
         if (!first || world == null || world.isRemote) return;
         leaveNetwork();
         detach();
@@ -368,7 +391,8 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         return true;
     }
 
-    @Override public AxisAlignedBB getRenderBoundingBox() { return new AxisAlignedBB(pos).grow(1); }
+    private AxisAlignedBB box;
+    @Override public AxisAlignedBB getRenderBoundingBox() { return box != null ? box : (box = new AxisAlignedBB(pos).grow(1)); }
     @Override public double getMaxRenderDistanceSquared() { return 96 * 96; }
 
     /** rpm -> degrees per tick */

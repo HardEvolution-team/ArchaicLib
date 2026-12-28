@@ -9,6 +9,7 @@ layout(location = 5) in vec4 iRow2;
 layout(location = 6) in vec2 iMove;
 layout(location = 7) in vec4 iColor;
 layout(location = 8) in vec2 iLight;
+layout(location = 9) in vec4 aColor;
 out vec2 tex, lightTex;
 out vec4 tint;
 out float far;
@@ -20,9 +21,12 @@ void main() {
     vec3 light = gl_LightModel.ambient.rgb;
     for (int i = 0; i < 2; i++)
         light += gl_LightSource[i].ambient.rgb + gl_LightSource[i].diffuse.rgb * max(0.0, dot(n, normalize(gl_LightSource[i].position.xyz)));
-    tint = vec4(min(iColor.rgb * light, 1.0), iColor.a);
+    // parts that shine by themselves have 1024 added to their light
+    bool lit = iLight.x < 1024.0;
+    vec4 base = iColor * aColor;
+    tint = vec4(lit ? min(base.rgb * light, 1.0) : base.rgb, base.a);
     tex = aTex + iMove;
-    lightTex = (gl_TextureMatrix[1] * vec4(iLight, 0.0, 1.0)).xy;
+    lightTex = (gl_TextureMatrix[1] * vec4(iLight.x - (lit ? 0.0 : 1024.0), iLight.y, 0.0, 1.0)).xy;
     far = length(eye.xyz);
     gl_Position = gl_ProjectionMatrix * eye;
 }

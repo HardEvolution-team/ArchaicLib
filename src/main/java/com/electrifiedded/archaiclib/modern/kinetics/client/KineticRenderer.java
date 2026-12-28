@@ -4,6 +4,7 @@
  */
 package com.electrifiedded.archaiclib.modern.kinetics.client;
 
+import com.electrifiedded.archaiclib.modern.client.*;
 import com.electrifiedded.archaiclib.modern.kinetics.*;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
@@ -19,26 +20,32 @@ import net.minecraft.util.math.BlockPos;
  * Draws the turning parts of a tile. By default the whole block model turns ({@link BlockKinetic#turning()}); subclasses
  * override {@link #parts} and call {@link #turn} for each part.
  */
-public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRenderer<T> {
+public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRenderer<T> implements BatchedTiles {
+    /** whether a subclass has its own {@link #extras} */
+    private final boolean more = overrides(getClass());
     public KineticRenderer() { KineticClock.install(); }
+
+    private static boolean overrides(Class<?> c) {
+        for (; c != KineticRenderer.class; c = c.getSuperclass())
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().equals("extras") && m.getParameterCount() == 6) return true;
+        return false;
+    }
 
     @Override
     public final void render(T t, double x, double y, double z, float partial, int destroyStage, float alpha) {
         IBlockState s = t.rotorState();
         if (!(s.getBlock() instanceof IRotor)) return;
-        float f = Math.abs(t.stressFlash);
-        // red after overstress, green after recovery
-        float red = t.stressFlash > 0 ? 1 : 1 - f, green = t.stressFlash > 0 ? 1 - f : 1, blue = t.stressFlash > 0 ? 1 - f : 1 - f * .5f;
         shiftX = shiftY = shiftZ = 0;
-        if (batched() && RotorBatch.active()) {
-            collecting = true;
-            atX = x; atY = y; atZ = z;
-            color = 0xFF000000 | (int) (blue * 255) << 16 | (int) (green * 255) << 8 | (int) (red * 255);
-            try { parts(t, s, partial); } finally { collecting = false; }
+        boolean soft = batched() && RotorBatch.active();
+        if (soft) {
+            Pose.begin(x, y, z);
+            try { flash(t); parts(t, s, partial); } finally { Pose.end(); }
+            if (more && !quietExtras()) RotorBatch.realState();
         } else {
             bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
             rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).setBlurMipmap(false, false);
-            GlStateManager.color(red, green, blue, 1);
+            GlStateManager.color(1, 1, 1, 1);
+            flash(t);
             GlStateManager.pushMatrix();
             GlStateManager.translate(x, y, z);
             parts(t, s, partial);
@@ -46,21 +53,29 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
             GlStateManager.color(1, 1, 1, 1);
             rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).restoreLastBlurMipmap();
         }
-        extras(t, s, x, y, z, partial);
+        if (more) extras(t, s, x, y, z, partial);
+    }
+
+    /** red after overstress, green after recovery */
+    private static void flash(TileKinetic t) {
+        if (t.stressFlash == 0) return;
+        float f = Math.abs(t.stressFlash);
+        Pose.color(t.stressFlash > 0 ? 1 : 1 - f, t.stressFlash > 0 ? 1 - f : 1, t.stressFlash > 0 ? 1 - f : 1 - f * .5f, 1);
     }
 
     /**
-     * True if {@link #parts} draws with {@link #turn}, {@link #place} and {@link #shift} only and does not touch GL itself:
-     * then the parts of all such tiles are drawn together, which is many times faster. A subclass has to say it anew.
+     * True if {@link #parts} draws with {@link #turn}, {@link #place}, {@link #shift} and {@link Pose} only and does not
+     * touch GL itself: then the parts of all such tiles are drawn together, which is many times faster. A subclass has to
+     * say it anew.
      */
     protected boolean batched() { return getClass() == KineticRenderer.class; }
+    @Override public final boolean drawsInBatch() { return batched(); }
+    /** the same for {@link #extras}, between {@link Pose#begin} and {@link Pose#end} */
+    protected boolean quietExtras() { return false; }
 
-    private static boolean collecting;
-    private static double atX, atY, atZ;
     private static float shiftX, shiftY, shiftZ;
-    private static int color;
 
-    /** moves the following parts of this tile, in place of GlStateManager.translate */
+    /** moves the following parts of this tile, in place of a translation */
     protected static void shift(double x, double y, double z) { shiftX += (float) x; shiftY += (float) y; shiftZ += (float) z; }
 
     protected void parts(T t, IBlockState s, float partial) {
@@ -90,7 +105,8 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
      *                 for up) and is turned to this side first
      */
     protected static void turn(IBakedModel m, IBlockState s, Axis a, double degrees, EnumFacing face, boolean upright) {
-        if (!collecting) {
+        if (m == null) return;
+        if (!Pose.soft()) {
             // simple turns are cheaper for the driver than a whole matrix
             GlStateManager.pushMatrix();
             GlStateManager.translate(.5f + shiftX, .5f + shiftY, .5f + shiftZ);
@@ -106,13 +122,29 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
             GlStateManager.popMatrix();
             return;
         }
-        float[] r = SPIN;
-        spin(r, a, degrees);
-        if (face != null) times(r, FACES[face.ordinal()][upright ? 1 : 0]);
-        place(m, s, r, 0, 0);
+        float[] r = turned(a, (float) degrees, face, upright);
+        RotorBatch.add(m, s, r, r[9] + shiftX, r[10] + shiftY, r[11] + shiftZ, 0, 0);
     }
 
-    private static final float[] SPIN = new float[9], ROW = new float[3];
+    // wheels of one speed stand at the same few angles: the turns of this frame are kept
+    private static final long[] KEYS = new long[512];
+    private static final float[][] TURNS = new float[512][];
+    /** three rows, then the shift that keeps the middle of the block in its place */
+    private static float[] turned(Axis a, float degrees, EnumFacing face, boolean upright) {
+        // never 0
+        long key = (long) (1 + a.ordinal() + (face == null ? 0 : 3 * (1 + face.ordinal() * 2 + (upright ? 1 : 0)))) << 32 | Float.floatToRawIntBits(degrees) & 0xFFFFFFFFL;
+        int i = (int) (key * 0x9E3779B97F4A7C15L >>> 55);
+        float[] r = TURNS[i];
+        if (KEYS[i] == key) return r;
+        if (r == null) TURNS[i] = r = new float[12];
+        KEYS[i] = key;
+        spin(r, a, degrees);
+        if (face != null) times(r, FACES[face.ordinal()][upright ? 1 : 0]);
+        for (int k = 0; k < 3; k++) r[9 + k] = .5f - (r[k * 3] + r[k * 3 + 1] + r[k * 3 + 2]) * .5f;
+        return r;
+    }
+
+    private static final float[] ROW = new float[3];
     private static final float[][][] FACES = new float[6][2][];
     static {
         for (EnumFacing face : EnumFacing.VALUES) for (int up = 0; up < 2; up++) {
@@ -125,7 +157,7 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
     protected static float[] spin(float[] r, Axis a, double degrees) {
         double w = Math.toRadians(degrees);
         float c = (float) Math.cos(w), n = (float) Math.sin(w);
-        java.util.Arrays.fill(r, 0);
+        java.util.Arrays.fill(r, 0, 9, 0);
         int i = a.ordinal(), j = (i + 1) % 3, k = (i + 2) % 3;
         r[i * 4] = 1;
         r[j * 4] = r[k * 4] = c;
@@ -148,22 +180,13 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
     protected static void place(IBakedModel m, IBlockState s, float[] r, float u, float v) {
         if (m == null) return;
         float x = .5f + shiftX - (r[0] + r[1] + r[2]) * .5f, y = .5f + shiftY - (r[3] + r[4] + r[5]) * .5f, z = .5f + shiftZ - (r[6] + r[7] + r[8]) * .5f;
-        if (collecting) { RotorBatch.add(m, s, r, (float) (atX + x), (float) (atY + y), (float) (atZ + z), u, v, color); return; }
+        if (Pose.soft()) { RotorBatch.add(m, s, r, x, y, z, u, v); return; }
         MATRIX.clear();
         MATRIX.put(r[0]).put(r[3]).put(r[6]).put(0).put(r[1]).put(r[4]).put(r[7]).put(0).put(r[2]).put(r[5]).put(r[8]).put(0).put(x).put(y).put(z).put(1).flip();
         GlStateManager.pushMatrix();
         GlStateManager.multMatrix(MATRIX);
         if (u == 0 && v == 0) RotorMesh.draw(m, s);
-        else {
-            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
-            GlStateManager.pushMatrix();
-            GlStateManager.translate(u, v, 0);
-            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
-            RotorMesh.draw(m, s);
-            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
-            GlStateManager.popMatrix();
-            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
-        }
+        else Pose.moved(u, v, () -> RotorMesh.draw(m, s));
         GlStateManager.popMatrix();
     }
 }

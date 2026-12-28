@@ -18,7 +18,7 @@ public final class LyingItems {
     private LyingItems() {}
 
     /**
-     * The matrix stands at the place of the item.
+     * The matrix of {@link Pose} stands at the place of the item.
      * @param viewX,viewZ this place as seen from the camera
      */
     public static void draw(ItemStack s, int angle, Random r, double viewX, double viewZ) {
@@ -26,27 +26,27 @@ public final class LyingItems {
         RenderItem ri = mc.getRenderItem();
         int more = MathHelper.log2(s.getCount()) / 2;
         boolean block = ri.getItemModelWithOverrides(s, mc.world, null).isGui3d(), upright = LyingItemRules.isUpright(s);
-        GlStateManager.pushMatrix();
-        GlStateManager.enableRescaleNormal();
+        Pose.pushMatrix();
+        Pose.enableRescaleNormal();
         if (upright) {
-            GlStateManager.rotate((float) Math.toDegrees(MathHelper.atan2(viewX, viewZ)) + 180, 0, 1, 0);
-            GlStateManager.translate(0, 3 / 32f, -1 / 16f);
-        } else GlStateManager.rotate(angle, 0, 1, 0);
+            Pose.rotate((float) Math.toDegrees(MathHelper.atan2(viewX, viewZ)) + 180, 0, 1, 0);
+            Pose.translate(0, 3 / 32f, -1 / 16f);
+        } else Pose.rotate(angle, 0, 1, 0);
         for (int i = 0; i <= more; i++) {
-            GlStateManager.pushMatrix();
-            if (block) GlStateManager.translate(r.nextFloat() * .0625f * i, 0, r.nextFloat() * .0625f * i);
-            GlStateManager.scale(.5f, .5f, .5f);
+            Pose.pushMatrix();
+            if (block) Pose.translate(r.nextFloat() * .0625f * i, 0, r.nextFloat() * .0625f * i);
+            Pose.scale(.5f, .5f, .5f);
             if (!block && !upright) {
-                GlStateManager.translate(0, -3 / 16f, 0);
-                GlStateManager.rotate(90, 1, 0, 0);
+                Pose.translate(0, -3 / 16f, 0);
+                Pose.rotate(90, 1, 0, 0);
             }
-            ri.renderItem(s, TransformType.FIXED);
-            GlStateManager.popMatrix();
-            if (upright) { GlStateManager.translate(0, 0, -1 / 16f); continue; }
-            if (!block) GlStateManager.rotate(10, 0, 1, 0);
-            GlStateManager.translate(0, block ? 1 / 64f : 1 / 16f, 0);
+            Pose.item(s, TransformType.FIXED);
+            Pose.popMatrix();
+            if (upright) { Pose.translate(0, 0, -1 / 16f); continue; }
+            if (!block) Pose.rotate(10, 0, 1, 0);
+            Pose.translate(0, block ? 1 / 64f : 1 / 16f, 0);
         }
-        GlStateManager.disableRescaleNormal();
-        GlStateManager.popMatrix();
+        Pose.disableRescaleNormal();
+        Pose.popMatrix();
     }
 }

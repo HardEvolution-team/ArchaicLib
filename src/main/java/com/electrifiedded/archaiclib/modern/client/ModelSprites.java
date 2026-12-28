@@ -39,14 +39,7 @@ public final class ModelSprites {
      * @param u,v 0..1 of the other sprite
      */
     public static void moved(TextureAtlasSprite from, TextureAtlasSprite to, double u, double v, Runnable draw) {
-        GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(to.getMinU() - from.getMinU() + u * (to.getMaxU() - to.getMinU()), to.getMinV() - from.getMinV() + v * (to.getMaxV() - to.getMinV()), 0);
-        GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
-        draw.run();
-        GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
-        GlStateManager.popMatrix();
-        GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        Pose.moved(to.getMinU() - from.getMinU() + u * (to.getMaxU() - to.getMinU()), to.getMinV() - from.getMinV() + v * (to.getMaxV() - to.getMinV()), draw);
     }
 
     public static final class Events {

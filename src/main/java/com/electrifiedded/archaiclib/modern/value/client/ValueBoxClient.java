@@ -4,6 +4,7 @@
  */
 package com.electrifiedded.archaiclib.modern.value.client;
 
+import com.electrifiedded.archaiclib.modern.client.Pose;
 import com.electrifiedded.archaiclib.modern.value.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -163,24 +164,21 @@ public final class ValueBoxClient {
         for (EnumFacing f : EnumFacing.VALUES) for (IValueBox b : ((IValueHost) t).valuesOn(f)) {
             Vec3d s = b.valueItem().isEmpty() ? null : b.valueSpot(f);
             if (s == null) continue;
-            GlStateManager.pushMatrix();
-            GlStateManager.translate(x + s.x, y + s.y, z + s.z);
-            if (f.getAxis() == EnumFacing.Axis.Y) GlStateManager.rotate(f == EnumFacing.UP ? -90 : 90, 1, 0, 0);
-            else GlStateManager.rotate(-f.getHorizontalAngle(), 0, 1, 0);
-            GlStateManager.rotate(-b.valueTilt(f), 1, 0, 0);
-            net.minecraft.client.renderer.RenderItem r = Minecraft.getMinecraft().getRenderItem();
-            boolean solid = r.shouldRenderItemIn3D(b.valueItem());
-            float k = solid ? .5f : .25f;
-            GlStateManager.translate(0, 0, solid ? 0 : .0375);
-            GlStateManager.scale(k, k, k);
-            // "fixed" shows the back of an item, as in a frame
-            GlStateManager.rotate(180, 0, 1, 0);
-            net.minecraft.client.renderer.RenderHelper.enableStandardItemLighting();
-            GlStateManager.enableRescaleNormal();
-            GlStateManager.color(1, 1, 1, 1);
-            r.renderItem(b.valueItem(), net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType.FIXED);
-            GlStateManager.disableRescaleNormal();
-            GlStateManager.popMatrix();
+            Pose.begin(x + s.x, y + s.y, z + s.z);
+            try {
+                if (f.getAxis() == EnumFacing.Axis.Y) Pose.rotate(f == EnumFacing.UP ? -90 : 90, 1, 0, 0);
+                else Pose.rotate(-f.getHorizontalAngle(), 0, 1, 0);
+                Pose.rotate(-b.valueTilt(f), 1, 0, 0);
+                boolean solid = Minecraft.getMinecraft().getRenderItem().shouldRenderItemIn3D(b.valueItem());
+                float k = solid ? .5f : .25f;
+                Pose.translate(0, 0, solid ? 0 : .0375);
+                Pose.scale(k, k, k);
+                // "fixed" shows the back of an item, as in a frame
+                Pose.rotate(180, 0, 1, 0);
+                Pose.shade();
+                Pose.color(1, 1, 1, 1);
+                Pose.item(b.valueItem(), net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType.FIXED);
+            } finally { Pose.end(); }
         }
     }
 

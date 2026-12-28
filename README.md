@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.48.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.49.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.48.68.15`:
+`major.backport.port.haev`, for example `3.49.68.15`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,24 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.49.68.15
+
+Faster machines (measured with the machines of the Create port, frames per second before and after):
+
+| scene | before | after |
+|---|---|---|
+| 24 belts with 430 items | 194 | 790 |
+| 432 machines | 340 | 1140 |
+| turning platform with 225 cogwheels | 505 | 1400 |
+| 5184 cogwheels | 185 | 560 |
+
+- `modern.client.Pose`: a matrix with the method names of `GlStateManager`. One renderer draws through it into the batch, or straight to GL where instancing is not possible. `Pose.direct` for fluids and text, `Pose.item` for items, `Pose.moved` for scrolling textures.
+- Items lying on belts, depots and in filter slots are instanced too. Items with a glint, half transparent items and those with a renderer of their own are drawn as before.
+- `PartRenderer.batched()`, `BatchedTiles`: tiles that do not turn can join the batch. Sliding doors, flap curtains and value boxes do.
+- Tiles of the batch are drawn without setting up light and textures in GL for each one; block state and light of rotating parts are looked up once a tick instead of several times a frame.
+- Contraptions: tiles are instanced, blocks are kept in cubes of 8 and drawn anew one by one when the light changes, instead of all at once.
+- Rotation networks: when many parts are placed or change their speed in one tick, the stress is added up once and not once for each part. Source checks are spread over several ticks.
 
 ### 3.48.68.15
 

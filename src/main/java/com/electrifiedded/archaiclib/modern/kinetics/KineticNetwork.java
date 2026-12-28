@@ -18,6 +18,8 @@ public final class KineticNetwork {
     private float awayCapacity, awayStress, capacity, stress;
     private int awayMembers;
     boolean initialized;
+    /** a part came, went or changed its speed since the last {@link #update} */
+    boolean dirty = true;
 
     KineticNetwork(long id) { this.id = id; }
 
@@ -34,6 +36,7 @@ public final class KineticNetwork {
     /** a saved part came back: its share moves from the "away" totals to the live ones */
     void load(TileKinetic t, float savedCapacity, float savedImpact) {
         if (members.containsKey(t)) return;
+        dirty = true;
         if (t.isGenerator()) {
             awayCapacity = Math.max(0, awayCapacity - savedCapacity * Math.abs(t.generatedSpeed()));
             sources.put(t, t.stressCapacity());
@@ -51,10 +54,13 @@ public final class KineticNetwork {
         Float cap = sources.remove(t);
         if (cap != null) awayCapacity += cap * Math.abs(t.generatedSpeed());
         awayMembers++;
+        // it may have been the one to add up
+        if (dirty && !members.isEmpty()) members.keySet().iterator().next().networkDirty = true;
     }
 
     void add(TileKinetic t) {
         if (members.containsKey(t)) return;
+        dirty = true;
         if (t.isGenerator()) sources.put(t, t.stressCapacity());
         members.put(t, t.stressImpact());
         t.networkState(capacity, stress, size());
@@ -63,6 +69,7 @@ public final class KineticNetwork {
 
     void remove(TileKinetic t) {
         if (members.remove(t) == null) return;
+        dirty = true;
         sources.remove(t);
         t.networkState(0, 0, 0);
         if (!members.isEmpty()) members.keySet().iterator().next().networkDirty = true;
@@ -73,7 +80,11 @@ public final class KineticNetwork {
     public void setCapacity(TileKinetic t, float su) { sources.put(t, su); update(); }
     public void setImpact(TileKinetic t, float su) { members.put(t, su); update(); }
 
+    /** many parts ask in the tick they are placed in; one sum is enough for all */
+    void updateIfDirty() { if (dirty) update(); }
+
     public void update() {
+        dirty = false;
         float c = awayCapacity, s = awayStress;
         for (Map.Entry<TileKinetic, Float> e : sources.entrySet()) c += e.getValue() * Math.abs(e.getKey().generatedSpeed());
         for (Map.Entry<TileKinetic, Float> e : members.entrySet()) s += e.getValue() * Math.abs(e.getKey().theoreticalSpeed());

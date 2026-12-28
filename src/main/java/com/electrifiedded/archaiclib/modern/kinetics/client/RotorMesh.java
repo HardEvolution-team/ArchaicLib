@@ -27,16 +27,22 @@ public final class RotorMesh {
 
     public static void draw(IBakedModel m, IBlockState s) {
         if (m == null) return;
+        if (com.electrifiedded.archaiclib.modern.client.Pose.soft()) { RotorBatch.add(m, s); return; }
         Integer l = LISTS.get(m);
         if (l == null) LISTS.put(m, l = compile(m, s));
         GlStateManager.callList(l);
     }
 
-    /** the quads: place, texture and normal of each corner, 8 numbers */
+    /** the quads: place, texture, normal and colour (as a whole number, RGBA) of each corner, 9 numbers */
     static float[] corners(IBakedModel m, IBlockState s) {
         List<BakedQuad> quads = new ArrayList<>(m.getQuads(s, null, 0));
         for (EnumFacing f : EnumFacing.VALUES) quads.addAll(m.getQuads(s, f, 0));
-        float[] out = new float[quads.size() * 32], p = new float[12];
+        return corners(quads, null);
+    }
+
+    /** @param tints colours by tint index, multiplied with those of the corners as items have it; null = all white */
+    static float[] corners(List<BakedQuad> quads, Map<Integer, Integer> tints) {
+        float[] out = new float[quads.size() * 4 * RotorBatch.CORNER], p = new float[12];
         int at = 0;
         for (BakedQuad q : quads) {
             int[] d = q.getVertexData();
@@ -47,6 +53,8 @@ public final class RotorMesh {
             float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
             float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
             if (len < 1e-7f) continue;
+            int col = tints != null && q.getFormat().hasColor() ? q.getFormat().getColorOffset() / 4 : -1;
+            int tint = tints != null && q.hasTintIndex() ? tints.getOrDefault(q.getTintIndex(), -1) : -1;
             for (int v = 0; v < 4; v++) {
                 for (int c = 0; c < 3; c++) out[at++] = p[v * 3 + c];
                 out[at++] = Float.intBitsToFloat(d[v * n + uv]);
@@ -54,9 +62,16 @@ public final class RotorMesh {
                 out[at++] = nx / len;
                 out[at++] = ny / len;
                 out[at++] = nz / len;
+                out[at++] = Float.intBitsToFloat(tinted(col < 0 ? -1 : d[v * n + col], tint));
             }
         }
         return Arrays.copyOf(out, at);
+    }
+
+    /** @param c RGBA from the low byte on. @param t 0xAARRGGBB */
+    private static int tinted(int c, int t) {
+        if (t == -1) return c;
+        return (c & 255) * (t >> 16 & 255) / 255 | (c >> 8 & 255) * (t >> 8 & 255) / 255 << 8 | (c >> 16 & 255) * (t & 255) / 255 << 16 | (c >>> 24) * (t >>> 24) / 255 << 24;
     }
 
     private static int compile(IBakedModel m, IBlockState s) {
@@ -65,7 +80,7 @@ public final class RotorMesh {
         GlStateManager.glNewList(list, GL11.GL_COMPILE);
         BufferBuilder b = Tessellator.getInstance().getBuffer();
         b.begin(GL11.GL_QUADS, DefaultVertexFormats.OLDMODEL_POSITION_TEX_NORMAL);
-        for (int i = 0; i < c.length; i += 8) b.pos(c[i], c[i + 1], c[i + 2]).tex(c[i + 3], c[i + 4]).normal(c[i + 5], c[i + 6], c[i + 7]).endVertex();
+        for (int i = 0; i < c.length; i += RotorBatch.CORNER) b.pos(c[i], c[i + 1], c[i + 2]).tex(c[i + 3], c[i + 4]).normal(c[i + 5], c[i + 6], c[i + 7]).endVertex();
         Tessellator.getInstance().draw();
         GlStateManager.glEndList();
         return list;
