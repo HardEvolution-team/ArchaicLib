@@ -90,7 +90,7 @@ public final class ModernParticles {
 
         public void spawn(World w, double x, double y, double z, double vx, double vy, double vz) {
             if (sprites[0] == null) return;
-            Minecraft.getMinecraft().effectRenderer.addEffect(new Sheet(this, w, x, y, z, vx, vy, vz));
+            com.electrifiedded.archaiclib.modern.world.IRelayWorld.addParticle(w, new Sheet(this, w, x, y, z, vx, vy, vz));
         }
     }
 

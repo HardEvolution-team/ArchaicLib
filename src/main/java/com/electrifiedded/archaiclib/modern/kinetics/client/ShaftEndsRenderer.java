@@ -15,6 +15,8 @@ public class ShaftEndsRenderer<T extends TileKinetic> extends KineticRenderer<T>
     /** @param end half shaft made for south */
     public ShaftEndsRenderer(PartialModel end) { this.end = end; }
 
+    @Override protected boolean batched() { return getClass() == ShaftEndsRenderer.class; }
+
     @Override
     protected void parts(T t, IBlockState s, float partial) {
         IRotor r = (IRotor) s.getBlock();

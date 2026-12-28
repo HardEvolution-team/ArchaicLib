@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.48.68.15
+
+Ponder (after Create's Ponder library, MIT):
+
+- `modern.ponder`: animated scenes that explain blocks, played from the schematics and texts of the original mod. A mod registers scenes and tags with `PonderIndex.plugin`; holding W over an item opens them, `/ponder` the index.
+- Machines, particles, items, minecarts and parrots work inside a scene, which is a small world of its own (`IRelayWorld`).
+
+Turning machine parts:
+
+- `RotorBatch` draws all shafts, cogwheels, belts and similar parts of a frame together (instancing, needs OpenGL 3.3; otherwise part by part as before). 5184 cogwheels: 26-30 fps before, 190-300 after. Renderers join with `KineticRenderer.batched()`; `-Darchaiclib.rotorBatch=false` turns it off.
+
+Newer Minecraft names:
+
+- Repeaters, comparators, powered rails, lit lamps, furnaces and unlit redstone torches of newer schematics are placed properly.
+- `ModernItems.exact` finds items of other mods with "copper" and similar words in their names.
+
 ## 3.47.68.15
 
 Horror shader:

@@ -316,6 +316,19 @@ public final class ModernBlockStates {
             return slab(f[2], dbl, props);
         }
 
+        // one block with a property today, two blocks then
+        boolean lit = "true".equals(props.get("lit")), powered = "true".equals(props.get("powered"));
+        switch (id) {
+            case "repeater": return spec(powered ? "powered_repeater" : "unpowered_repeater", props);
+            case "comparator": return spec(powered ? "powered_comparator" : "unpowered_comparator", props);
+            case "powered_rail": return spec("golden_rail", props);
+            case "redstone_lamp": return spec(lit ? "lit_redstone_lamp" : "redstone_lamp", props);
+            case "furnace": case "smoker": case "blast_furnace": return spec(lit ? "lit_furnace" : "furnace", props);
+            case "redstone_torch": case "redstone_wall_torch":
+                return spec("false".equals(props.get("lit")) ? "unlit_redstone_torch" : "redstone_torch", id.equals("redstone_torch") ? Collections.singletonMap("facing", "up") : props);
+            default: break;
+        }
+
         String ex = EXACT.get(id);
         if (ex != null) {
             Map<String, String> p = props;

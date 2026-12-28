@@ -12,6 +12,7 @@
     "HorrorRendererMixin",
     "HorrorSkyMixin",
     "SoundWavMixin",
+    "RotorBatchMixin",
     "v189.ModelBlockMixin",
     "v189.ModelBlockDeserializerMixin",
     "v189.VanillaModelWrapperMixin",

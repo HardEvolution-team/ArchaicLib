@@ -23,6 +23,6 @@ public final class FluidParticle extends ParticleDigging {
     }
 
     public static void spawn(World w, FluidStack f, double x, double y, double z, double mx, double my, double mz) {
-        if (f != null) Minecraft.getMinecraft().effectRenderer.addEffect(new FluidParticle(w, f, x, y, z, mx, my, mz));
+        if (f != null) com.electrifiedded.archaiclib.modern.world.IRelayWorld.addParticle(w, new FluidParticle(w, f, x, y, z, mx, my, mz));
     }
 }

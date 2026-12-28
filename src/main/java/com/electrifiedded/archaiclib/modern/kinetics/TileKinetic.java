@@ -4,6 +4,7 @@
  */
 package com.electrifiedded.archaiclib.modern.kinetics;
 
+import com.electrifiedded.archaiclib.modern.world.IRelayWorld;
 import com.electrifiedded.archaiclib.modern.goggles.IGoggleInfo;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
@@ -173,8 +174,16 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         sync();
     }
 
-    public void attach() { attachPending = false; RotationPropagator.added(this); }
-    public void detach() { RotationPropagator.removed(this); }
+    /** in a scene: turns as fast as the scene says, without a network */
+    public void showSpeed(float to) {
+        if (!onScreen()) return;
+        float before = speed();
+        rpm = to;
+        if (before != speed()) onSpeedChanged(before);
+    }
+    private boolean onScreen() { return world instanceof IRelayWorld; }
+    public void attach() { attachPending = false; if (!onScreen()) RotationPropagator.added(this); }
+    public void detach() { if (!onScreen()) RotationPropagator.removed(this); }
 
     private void clearKinetics() {
         rpm = stress = capacity = lastImpact = lastCapacity = 0;
@@ -203,6 +212,7 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
     @Override
     public void update() {
         if (world.isRemote) { clientTick(); return; }
+        if (onScreen()) { kineticTick(); if (syncPending && !isInvalid()) { syncPending = false; ((IRelayWorld) world).relay(this); } return; }
         if (!started) { started = true; start(); }
         if (attachPending) attach();
         if (isInvalid()) return;
@@ -226,7 +236,7 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
     protected void kineticTick() {}
 
     protected void clientTick() {
-        if (speed() != 0) humming.accept(this);
+        if (speed() != 0 && !onScreen()) humming.accept(this);
         if (stressFlash != 0) { stressFlash *= .9f; if (Math.abs(stressFlash) < 1 / 128f) stressFlash = 0; }
     }
 
@@ -319,7 +329,7 @@ public class TileKinetic extends TileEntity implements ITickable, IGoggleInfo {
         int was = starts;
         readFromNBT(p.getNbtCompound());
         starts = p.getNbtCompound().getInteger("Starts");
-        if (starts != was && speed() != 0) sparks.accept(this);
+        if (starts != was && speed() != 0 && !onScreen()) sparks.accept(this);
         if (before == overstressed || rpm == 0) return;
         stressFlash = overstressed ? 1 : -1;
         for (int i = 0; i < (overstressed ? 5 : 2); i++)

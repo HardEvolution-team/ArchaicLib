@@ -26,20 +26,42 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
     public final void render(T t, double x, double y, double z, float partial, int destroyStage, float alpha) {
         IBlockState s = t.rotorState();
         if (!(s.getBlock() instanceof IRotor)) return;
-        bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-        rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).setBlurMipmap(false, false);
         float f = Math.abs(t.stressFlash);
         // red after overstress, green after recovery
-        if (t.stressFlash > 0) GlStateManager.color(1, 1 - f, 1 - f, 1);
-        else GlStateManager.color(1 - f, 1, 1 - f * .5f, 1);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(x, y, z);
-        parts(t, s, partial);
-        GlStateManager.popMatrix();
-        GlStateManager.color(1, 1, 1, 1);
-        rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).restoreLastBlurMipmap();
+        float red = t.stressFlash > 0 ? 1 : 1 - f, green = t.stressFlash > 0 ? 1 - f : 1, blue = t.stressFlash > 0 ? 1 - f : 1 - f * .5f;
+        shiftX = shiftY = shiftZ = 0;
+        if (batched() && RotorBatch.active()) {
+            collecting = true;
+            atX = x; atY = y; atZ = z;
+            color = 0xFF000000 | (int) (blue * 255) << 16 | (int) (green * 255) << 8 | (int) (red * 255);
+            try { parts(t, s, partial); } finally { collecting = false; }
+        } else {
+            bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+            rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).setBlurMipmap(false, false);
+            GlStateManager.color(red, green, blue, 1);
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x, y, z);
+            parts(t, s, partial);
+            GlStateManager.popMatrix();
+            GlStateManager.color(1, 1, 1, 1);
+            rendererDispatcher.renderEngine.getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).restoreLastBlurMipmap();
+        }
         extras(t, s, x, y, z, partial);
     }
+
+    /**
+     * True if {@link #parts} draws with {@link #turn}, {@link #place} and {@link #shift} only and does not touch GL itself:
+     * then the parts of all such tiles are drawn together, which is many times faster. A subclass has to say it anew.
+     */
+    protected boolean batched() { return getClass() == KineticRenderer.class; }
+
+    private static boolean collecting;
+    private static double atX, atY, atZ;
+    private static float shiftX, shiftY, shiftZ;
+    private static int color;
+
+    /** moves the following parts of this tile, in place of GlStateManager.translate */
+    protected static void shift(double x, double y, double z) { shiftX += (float) x; shiftY += (float) y; shiftZ += (float) z; }
 
     protected void parts(T t, IBlockState s, float partial) {
         Axis a = ((IRotor) s.getBlock()).rotorAxis(s);
@@ -68,17 +90,80 @@ public class KineticRenderer<T extends TileKinetic> extends TileEntitySpecialRen
      *                 for up) and is turned to this side first
      */
     protected static void turn(IBakedModel m, IBlockState s, Axis a, double degrees, EnumFacing face, boolean upright) {
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(.5f, .5f, .5f);
-        GlStateManager.rotate((float) degrees, a == Axis.X ? 1 : 0, a == Axis.Y ? 1 : 0, a == Axis.Z ? 1 : 0);
-        if (face != null) {
-            float yaw = face == EnumFacing.NORTH ? 180 : face == EnumFacing.EAST ? 90 : face == EnumFacing.WEST ? -90 : 0;
-            float pitch = (face == EnumFacing.UP ? -90 : face == EnumFacing.DOWN ? 90 : 0) + (upright ? 90 : 0);
-            if (yaw != 0) GlStateManager.rotate(yaw, 0, 1, 0);
-            if (pitch != 0) GlStateManager.rotate(pitch, 1, 0, 0);
+        if (!collecting) {
+            // simple turns are cheaper for the driver than a whole matrix
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(.5f + shiftX, .5f + shiftY, .5f + shiftZ);
+            GlStateManager.rotate((float) degrees, a == Axis.X ? 1 : 0, a == Axis.Y ? 1 : 0, a == Axis.Z ? 1 : 0);
+            if (face != null) {
+                float yaw = face == EnumFacing.NORTH ? 180 : face == EnumFacing.EAST ? 90 : face == EnumFacing.WEST ? -90 : 0;
+                float pitch = (face == EnumFacing.UP ? -90 : face == EnumFacing.DOWN ? 90 : 0) + (upright ? 90 : 0);
+                if (yaw != 0) GlStateManager.rotate(yaw, 0, 1, 0);
+                if (pitch != 0) GlStateManager.rotate(pitch, 1, 0, 0);
+            }
+            GlStateManager.translate(-.5f, -.5f, -.5f);
+            RotorMesh.draw(m, s);
+            GlStateManager.popMatrix();
+            return;
         }
-        GlStateManager.translate(-.5f, -.5f, -.5f);
-        RotorMesh.draw(m, s);
+        float[] r = SPIN;
+        spin(r, a, degrees);
+        if (face != null) times(r, FACES[face.ordinal()][upright ? 1 : 0]);
+        place(m, s, r, 0, 0);
+    }
+
+    private static final float[] SPIN = new float[9], ROW = new float[3];
+    private static final float[][][] FACES = new float[6][2][];
+    static {
+        for (EnumFacing face : EnumFacing.VALUES) for (int up = 0; up < 2; up++) {
+            float[] r = spin(new float[9], Axis.Y, face == EnumFacing.NORTH ? 180 : face == EnumFacing.EAST ? 90 : face == EnumFacing.WEST ? -90 : 0);
+            FACES[face.ordinal()][up] = times(r, spin(new float[9], Axis.X, (face == EnumFacing.UP ? -90 : face == EnumFacing.DOWN ? 90 : 0) + up * 90));
+        }
+    }
+
+    /** fills r (three rows) with a turn around an axis, as GlStateManager.rotate */
+    protected static float[] spin(float[] r, Axis a, double degrees) {
+        double w = Math.toRadians(degrees);
+        float c = (float) Math.cos(w), n = (float) Math.sin(w);
+        java.util.Arrays.fill(r, 0);
+        int i = a.ordinal(), j = (i + 1) % 3, k = (i + 2) % 3;
+        r[i * 4] = 1;
+        r[j * 4] = r[k * 4] = c;
+        r[k * 3 + j] = n;
+        r[j * 3 + k] = -n;
+        return r;
+    }
+    /** r = r * b: b happens first */
+    protected static float[] times(float[] r, float[] b) {
+        for (int i = 0; i < 9; i += 3) {
+            for (int j = 0; j < 3; j++) ROW[j] = r[i] * b[j] + r[i + 1] * b[3 + j] + r[i + 2] * b[6 + j];
+            System.arraycopy(ROW, 0, r, i, 3);
+        }
+        return r;
+    }
+
+    private static final java.nio.FloatBuffer MATRIX = org.lwjgl.BufferUtils.createFloatBuffer(16);
+
+    /** a model turned around the middle of the block by r (three rows), its texture moved on the atlas by u and v */
+    protected static void place(IBakedModel m, IBlockState s, float[] r, float u, float v) {
+        if (m == null) return;
+        float x = .5f + shiftX - (r[0] + r[1] + r[2]) * .5f, y = .5f + shiftY - (r[3] + r[4] + r[5]) * .5f, z = .5f + shiftZ - (r[6] + r[7] + r[8]) * .5f;
+        if (collecting) { RotorBatch.add(m, s, r, (float) (atX + x), (float) (atY + y), (float) (atZ + z), u, v, color); return; }
+        MATRIX.clear();
+        MATRIX.put(r[0]).put(r[3]).put(r[6]).put(0).put(r[1]).put(r[4]).put(r[7]).put(0).put(r[2]).put(r[5]).put(r[8]).put(0).put(x).put(y).put(z).put(1).flip();
+        GlStateManager.pushMatrix();
+        GlStateManager.multMatrix(MATRIX);
+        if (u == 0 && v == 0) RotorMesh.draw(m, s);
+        else {
+            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(u, v, 0);
+            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+            RotorMesh.draw(m, s);
+            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_TEXTURE);
+            GlStateManager.popMatrix();
+            GlStateManager.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        }
         GlStateManager.popMatrix();
     }
 }

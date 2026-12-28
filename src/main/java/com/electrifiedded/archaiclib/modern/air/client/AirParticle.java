@@ -22,7 +22,7 @@ public final class AirParticle extends Particle {
         if (w.rand.nextFloat() >= density) return;
         double d = a.pushes() ? .5 : a.reach() + .5;
         EnumFacing f = a.side();
-        Minecraft.getMinecraft().effectRenderer.addEffect(new AirParticle(a, w, p.getX() + .5 + f.getXOffset() * d, p.getY() + .5 + f.getYOffset() * d, p.getZ() + .5 + f.getZOffset() * d));
+        com.electrifiedded.archaiclib.modern.world.IRelayWorld.addParticle(w, new AirParticle(a, w, p.getX() + .5 + f.getXOffset() * d, p.getY() + .5 + f.getYOffset() * d, p.getZ() + .5 + f.getZOffset() * d));
     }
 
     private final AirCurrent air;

@@ -28,7 +28,7 @@ public final class SpinParticle extends ParticleSimpleAnimated {
         prevPosX = posX; prevPosY = posY; prevPosZ = posZ;
     }
     public static void ring(World w, BlockPos p, Axis a, int color, float from, float to, float speed) {
-        for (int i = 0; i < 20; i++) Minecraft.getMinecraft().effectRenderer.addEffect(new SpinParticle(w, new Vec3d(p).add(.5, .5, .5), a, color, from, to, speed));
+        for (int i = 0; i < 20; i++) com.electrifiedded.archaiclib.modern.world.IRelayWorld.addParticle(w, new SpinParticle(w, new Vec3d(p).add(.5, .5, .5), a, color, from, to, speed));
     }
     @Override public void onUpdate() { super.onUpdate(); radius += (to - radius) * .1f; }
     @Override

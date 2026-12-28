@@ -1,5 +1,6 @@
 package com.electrifiedded.archaiclib.modern.block;
 
+import com.electrifiedded.archaiclib.modern.world.IRelayWorld;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -21,6 +22,7 @@ public abstract class TileModern extends TileEntity implements ITickable {
         serverTick();
         if (!syncPending || isInvalid()) return;
         syncPending = false;
+        if (world instanceof IRelayWorld) { ((IRelayWorld) world).relay(this); return; }
         PlayerChunkMapEntry e = ((WorldServer) world).getPlayerChunkMap().getEntry(pos.getX() >> 4, pos.getZ() >> 4);
         if (e != null) e.sendPacket(getUpdatePacket());
     }

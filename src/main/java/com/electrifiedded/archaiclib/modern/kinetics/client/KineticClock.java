@@ -22,5 +22,8 @@ public final class KineticClock {
         if (e.phase == TickEvent.Phase.END && !Minecraft.getMinecraft().isGamePaused()) ticks = (ticks + 1) % 1728000;
     }
 
-    public static double time(float partial) { return ticks + (double) partial; }
+    /** time of a scene on the screen while that is drawn; -1 = the usual one */
+    public static int scene = -1;
+
+    public static double time(float partial) { return (scene >= 0 ? scene : ticks) + (double) partial; }
 }

@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.47.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.48.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -20,7 +20,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 
 ## Version numbers
 
-`major.backport.port.haev`, for example `3.47.68.15`:
+`major.backport.port.haev`, for example `3.48.68.15`:
 
 - **major** – 3 since HaEv UtilAPI and HellYeahGrass became parts of the library;
 - **backport** – modern-version backports (`modern` package);
@@ -63,6 +63,22 @@ Licensed under the HardEvolution Restricted Source-Available License (HE-RSAL) v
 - Author: electrifiedded
 
 ## Version history
+
+### 3.48.68.15
+
+Ponder (after Create's Ponder library, MIT):
+
+- `modern.ponder`: animated scenes that explain blocks, played from the schematics and texts of the original mod. A mod registers scenes and tags with `PonderIndex.plugin`; holding W over an item opens them, `/ponder` the index.
+- Machines, particles, items, minecarts and parrots work inside a scene, which is a small world of its own (`IRelayWorld`).
+
+Turning machine parts:
+
+- `RotorBatch` draws all shafts, cogwheels, belts and similar parts of a frame together (instancing, needs OpenGL 3.3; otherwise part by part as before). 5184 cogwheels: 26-30 fps before, 190-300 after. Renderers join with `KineticRenderer.batched()`; `-Darchaiclib.rotorBatch=false` turns it off.
+
+Newer Minecraft names:
+
+- Repeaters, comparators, powered rails, lit lamps, furnaces and unlit redstone torches of newer schematics are placed properly.
+- `ModernItems.exact` finds items of other mods with "copper" and similar words in their names.
 
 ### 3.47.68.15
 

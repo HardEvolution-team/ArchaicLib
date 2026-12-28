@@ -109,7 +109,7 @@ public final class ModernItems {
     /** Like {@link #stack}, but EMPTY where 1.12 only has a look-alike. For recipes. */
     public static ItemStack exact(String modernId) {
         String id = norm(modernId);
-        return LATER.matcher(id.substring(id.indexOf(':') + 1)).find() ? ItemStack.EMPTY : stack(id);
+        return id.startsWith("minecraft:") && LATER.matcher(id.substring(id.indexOf(':') + 1)).find() ? ItemStack.EMPTY : stack(id);
     }
 
     /** 1.12 ids that exist but stand for a whole family there (the modern id with that name means one variant). */
