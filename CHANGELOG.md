@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.50.68.17
+
+Models of Unity games for ports:
+
+- `tools/unity_rig.py`: a prefab or a part of a scene (AssetRipper export) becomes one `.rig` file with materials, bones, anchors and the original animation clips. Curves are evaluated as Unity does it.
+- `modern.model.UnityRig`, `RigPlayer`: load such a file, play its clips and fade between them.
+- `modern.client.RigRenderer`: draws it with the lighting of Unity's Standard shader (diffuse, emission, one sun, one point light, fog), scaled by the light of the game.
+- `modern.model.UnityMesh`: static meshes of Unity 2018 without conversion.
+
 ## 3.49.68.17
 
 Upscalers and frame generation with the Horror shader (needs Exterminatus and Illuminatus):
