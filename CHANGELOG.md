@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.51.68.17
+
+Particles of Unity games for ports:
+
+- `tools/unity_particles.py`: the particle systems of a prefab (AssetRipper export) become numbers: bursts, rates, cone and sphere, size and colour over the life, spin, speed limit, collision, sub emitters, mesh particles.
+- `modern.client.UnityParticles`: plays them in the world. Also marks on walls (bullet holes, blood) that go with their block, and tracers.
+
 ## 3.50.68.17
 
 Models of Unity games for ports:
