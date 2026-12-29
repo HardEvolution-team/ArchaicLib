@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.54.68.17
+
+Shooting effects for gun ports:
+
+- `modern.client.MuzzleFlash`: side and front flashes from an atlas.
+- `modern.client.ShellCasings`: casings that fly out, bounce and clink; `GunSpec.shell` and `GunSpec.revolver`.
+- `modern.weapon.EntityRocket`, `modern.client.RenderBakedRocket`: a launcher round in place of an instant explosion (`GunSpec.rocket`).
+- `GunClient.ICON` no longer tilts the gun by itself: the display block of the item model places it in slots and hands.
+
 ## 3.53.68.17
 
 First person arms for ports of XNA games:

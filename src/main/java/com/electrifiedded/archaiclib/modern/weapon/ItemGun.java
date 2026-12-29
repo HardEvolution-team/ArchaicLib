@@ -70,6 +70,12 @@ public class ItemGun extends Item {
         Random r=p.getRNG();
         Vec3d from=p.getPositionEyes(1);
         Vec3d dir=p.getLook(1).add(r.nextGaussian()*spec.spread,r.nextGaussian()*spec.spread,r.nextGaussian()*spec.spread).normalize();
+        if(spec.rocket!=null) {
+            EntityRocket rocket=new EntityRocket(p.world,p,spec);
+            rocket.shoot(dir.x,dir.y,dir.z,spec.rocketSpeed,0);
+            p.world.spawnEntity(rocket);
+            return;
+        }
         Vec3d to=from.add(dir.scale(96));
         RayTraceResult wall=p.world.rayTraceBlocks(from,to,false,true,false);
         if(wall!=null)to=wall.hitVec;

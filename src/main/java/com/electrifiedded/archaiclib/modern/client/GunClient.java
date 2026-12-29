@@ -45,6 +45,7 @@ public final class GunClient {
     public static void init() {
         if(ready)return;
         ready=true;
+        ShellCasings.init();
         ClientRegistry.registerKeyBinding(RELOAD);
         MinecraftForge.EVENT_BUS.register(GunClient.class);
     }
@@ -68,7 +69,11 @@ public final class GunClient {
         net.minecraft.item.Item item=s.isEmpty()?null:s.getItem();
         long reloadEnd=s.hasTagCompound()?s.getTagCompound().getLong("loaded"):0;
         if(item!=last) {last=item;taken=Minecraft.getSystemTime();shot=loaded=0;}
-        else if(reloadEnd!=lastLoaded && reloadEnd>mc.world.getTotalWorldTime())loaded=Minecraft.getSystemTime();
+        else if(reloadEnd!=lastLoaded && reloadEnd>mc.world.getTotalWorldTime()) {
+            loaded=Minecraft.getSystemTime();
+            GunSpec g=item==null?null:((ItemGun)item).spec;
+            if(g!=null && g.revolver)for(int i=0;i<g.magazine;i++)casing(g,8+i/3);
+        }
         lastLoaded=reloadEnd;
         int button=mc.gameSettings.keyBindAttack.getKeyCode();
         // the attack key may be a mouse button, which the cancelled event no longer presses
@@ -84,10 +89,15 @@ public final class GunClient {
                     shot=Minecraft.getSystemTime();
                     mc.player.rotationPitch-=g.kick*0.15f;
                     mc.player.rotationYaw+=(mc.player.getRNG().nextFloat()-0.5f)*g.kick*0.2f;
+                    if(!g.revolver)casing(g,g.shellDelay);
                 }
             }
         }
         held=down;
+    }
+
+    private static void casing(GunSpec g,int delay) {
+        if(g.shell!=null)ShellCasings.eject(g.shell,g.shellTexture,g.shellScale,g.shellSound,delay);
     }
 
     @SubscribeEvent public static void hand(RenderSpecificHandEvent e) {
@@ -135,15 +145,16 @@ public final class GunClient {
                 e.getResolution().getScaledHeight()-18,0xFFFFFF);
     }
 
-    /** Side view of the model in a slot. */
+    /**
+     * The model in slots, hands and on the ground: its origin in the middle of the item, one unit a pixel, muzzle along
+     * +x, up +y. The display block of the item model turns, sizes and centres it for each place.
+     */
     public static final TileEntityItemStackRenderer ICON=new TileEntityItemStackRenderer() {
         @Override public void renderByItem(ItemStack s,float partial) {
             if(!(s.getItem() instanceof ItemGun g))return;
             GlStateManager.pushMatrix();
-            GlStateManager.translate(0.5f,0.45f,0.5f);
-            GlStateManager.rotate(30,0,0,1);
-            GlStateManager.translate(-0.1f,0,0);
-            draw(g.spec,0.11f,0);
+            GlStateManager.translate(0.5f,0.5f,0.5f);
+            draw(g.spec,1/16f,0); // one unit of the model is one pixel of the item
             GlStateManager.popMatrix();
         }
     };
