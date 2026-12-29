@@ -21,7 +21,7 @@ public class RenderBakedChaser extends Render<BakedChaser> {
         boolean hurt=e.hurtTime>0;
         if(hurt)GlStateManager.color(1,0.5f,0.5f,1);
         bindEntityTexture(e);
-        BakedSkinRenderer.draw(e.model(),e.frame(partial));
+        BakedSkinRenderer.draw(e.model(),e.frame(partial)&~1);
         GlStateManager.color(1,1,1,1);
         GlStateManager.enableCull();
         GlStateManager.disableRescaleNormal();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.55.68.17
+
+Crowds of monsters:
+
+- `modern.wave.Waves`: a queue of monsters that come at a player a few at a time, with a boss bar.
+- `modern.model.BakedSkin`: a mesh can share the baked animation of another one (-1 frames and the source id).
+- `modern.client.RenderBakedChaser` draws every second baked frame, halving the display lists.
+
 ## 3.54.68.17
 
 Shooting effects for gun ports:
