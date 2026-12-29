@@ -88,7 +88,8 @@ public class ItemGun extends Item {
         if(spec.explosion>0) {p.world.createExplosion(p,at.x,at.y,at.z,spec.explosion,false);return;}
         if(best!=null) {
             best.hurtResistantTime=0;
-            best.attackEntityFrom(DamageSource.causePlayerDamage(p),spec.damage);
+            if(best instanceof ShotTarget)((ShotTarget)best).shot(p,at,spec.damage);
+            else best.attackEntityFrom(DamageSource.causePlayerDamage(p),spec.damage);
         } else if(wall!=null) {
             p.getServerWorld().spawnParticle(EnumParticleTypes.SMOKE_NORMAL,at.x,at.y,at.z,3,0.02,0.02,0.02,0.01);
         }

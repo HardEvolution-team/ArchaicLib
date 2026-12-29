@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.56.68.17
+
+- `modern.weapon.ShotTarget`: an entity learns where a bullet of a fire arm struck it, for weak points and armour.
+
 ## 3.55.68.17
 
 Crowds of monsters:
