@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.72.69.18
+- `entity.EntityScale`: the size of a creature as a whole (hit box, eye height, model, reach for creatures), synced.
+- `client.Tipsy`: a drunk player - rolling camera, wandering steps, drifting aim.
+- `PipeFx.STEAMING`: fluids that steam above the pipes that carry them.
+
 ## 3.71.69.18
 - `block.TileStanding` and `client.StandingRenderer`: a few small things standing on one block (bottles, glasses), with their sync, rocking and the choice of one by the clicked point.
 

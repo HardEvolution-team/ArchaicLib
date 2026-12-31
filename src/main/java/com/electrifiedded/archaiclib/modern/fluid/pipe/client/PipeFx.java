@@ -20,9 +20,14 @@ public final class PipeFx {
     private PipeFx() {}
     private static final double RIM = 1 / 4d + 1 / 64d;
 
+    /** fluids (by name) that steam above a pipe with air over it */
+    public static final java.util.Set<String> STEAMING = new java.util.HashSet<>();
+
     public static void tick(World w, BlockPos pos, EnumFacing side, PipeSide.Flow flow, boolean open, boolean splash) {
         Entity v = Minecraft.getMinecraft().getRenderViewEntity();
         if (v == null || v.getDistanceSqToCenter(pos) > 20 * 20) return;
+        if (!STEAMING.isEmpty() && w.rand.nextInt(128) == 0 && STEAMING.contains(flow.fluid.getFluid().getName()) && w.isAirBlock(pos.up()) && v.getDistanceSqToCenter(pos) < 24 * 24)
+            w.spawnParticle(net.minecraft.util.EnumParticleTypes.CLOUD, pos.getX() + .4 + w.rand.nextDouble() * .2, pos.getY() + .78, pos.getZ() + .4 + w.rand.nextDouble() * .2, 0, .023, 0);
         if (open) { pour(w, pos, side, flow.fluid, flow.inbound); if (splash) pour(w, pos, side, flow.fluid, flow.inbound); }
         else if (splash || w.rand.nextFloat() < 1 / 1000f) drip(w, pos, side, flow.fluid);
     }

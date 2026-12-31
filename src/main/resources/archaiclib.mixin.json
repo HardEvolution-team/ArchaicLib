@@ -6,6 +6,7 @@
   "target": "@env(DEFAULT)",
   "client": [
     "MinecraftMixin",
+    "EntityScaleReachMixin",
     "HygEntityRendererMixin",
     "GothicFlameMixin",
     "GothicPackOrderMixin",
@@ -29,6 +30,7 @@
   ],
   "mixins": [
     "v189.EntityFireballMixin",
+    "EntityScalePlayerMixin",
     "WorldBlastBatchMixin",
     "AdvancementManagerMixin",
     "flux.EnergyStorageMixin",
