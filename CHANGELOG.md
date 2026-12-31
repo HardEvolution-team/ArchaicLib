@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.71.69.18
+- `block.TileStanding` and `client.StandingRenderer`: a few small things standing on one block (bottles, glasses), with their sync, rocking and the choice of one by the clicked point.
+
 ## 3.70.69.18
 - `PipeFlow.drive` / `relax`: a machine can put pressure on a fixed way of pipes without a pump.
 - `ModernRecipes.into` (recipes of an addon in the machines of its host), `variants` and `extra`.
