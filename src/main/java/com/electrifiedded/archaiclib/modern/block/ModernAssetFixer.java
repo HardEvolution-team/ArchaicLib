@@ -138,11 +138,13 @@ public final class ModernAssetFixer {
 
     static byte[] apply(String path, byte[] data) {
         String p = path.toLowerCase(Locale.ROOT);
-        if (!p.endsWith(".json") || !p.startsWith("assets/")) return data;
+        boolean picture = p.endsWith(".png") && (p.contains("/textures/block/") || p.contains("/textures/item/"));
+        if (!p.endsWith(".json") && !picture || !p.startsWith("assets/")) return data;
         int slash = p.indexOf('/', 7);
         String ns = p.substring(7, slash);
         if (!DOMAINS.contains(ns)) return data;
         String rest = p.substring(slash + 1);
+        if (picture) return square(data);
         try {
             if (rest.startsWith("models/")) return model(data);
             if (rest.startsWith("blockstates/")) {
@@ -157,6 +159,27 @@ public final class ModernAssetFixer {
     }
 
     private static JsonObject parse(byte[] data) { return new JsonParser().parse(new String(data, StandardCharsets.UTF_8)).getAsJsonObject(); }
+
+    /**
+     * 1.12 takes a block or item texture that is not square only as a strip of animation frames; 1.14+ also takes one
+     * twice as wide as high. Its rows are doubled: the uv of the models count from 0 to 16 whatever the size.
+     */
+    private static byte[] square(byte[] data) {
+        if (data.length < 24) return data;
+        int w = java.nio.ByteBuffer.wrap(data, 16, 4).getInt(), h = java.nio.ByteBuffer.wrap(data, 20, 4).getInt();
+        if (h <= 0 || w <= h || w % h != 0) return data;
+        try {
+            java.awt.image.BufferedImage in = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+            java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, w, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < w; y++) out.setRGB(0, y, w, 1, in.getRGB(0, y * h / w, w, 1, null, 0, w), 0, w);
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(out, "png", b);
+            return b.toByteArray();
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("could not make a texture square: {}", e.toString());
+            return data;
+        }
+    }
 
     private static byte[] out(JsonObject o) { return GSON.toJson(o).getBytes(StandardCharsets.UTF_8); }
 

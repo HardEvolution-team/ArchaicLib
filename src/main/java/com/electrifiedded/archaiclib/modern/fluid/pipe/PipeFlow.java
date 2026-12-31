@@ -57,6 +57,17 @@ public abstract class PipeFlow {
         changed();
     }
 
+    /** for a machine that drives a fixed way of pipes itself: sets the pressure in at one side and out at another, without adding up */
+    public void drive(EnumFacing in, EnumFacing out, float p) {
+        PipeSide a = side(in), b = side(out);
+        if (a == null || b == null || a.in == p && a.out == 0 && b.out == p && b.in == 0) return;
+        a.in = p; a.out = 0;
+        b.out = p; b.in = 0;
+        changed();
+    }
+    /** takes the pressure of {@link #drive} away */
+    public void relax() { wipe(state()); }
+
     /** no pressure, look at the surroundings again */
     void wipe(IBlockState st) {
         sides();

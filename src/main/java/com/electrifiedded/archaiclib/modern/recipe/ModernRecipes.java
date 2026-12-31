@@ -169,7 +169,39 @@ public final class ModernRecipes {
     /** the 1.12 items for a modern tag that has no ore dictionary name */
     public ModernRecipes tag(String modernTag, Supplier<Ingredient> i) { groups.put(modernTag, i); return this; }
 
-    public ModernRecipes install() { MinecraftForge.EVENT_BUS.register(this); return this; }
+    private ModernRecipes host;
+    private final Map<String, String[]> variants = new HashMap<>();
+    private final List<java.util.function.Supplier<List<Processing>>> extra = new ArrayList<>();
+    /** for an addon: its machine recipes go into the lists of the mod it extends, where that mod's machines find them */
+    public ModernRecipes into(ModernRecipes h) { host = h; return this; }
+    /** a modern fluid tag that stands for several 1.12 fluids: a machine recipe is made once for each */
+    public ModernRecipes variants(String modernId, String... names) { variants.put(modernId, names); return this; }
+    /** machine recipes written in code, added after those of the jar */
+    public ModernRecipes extra(java.util.function.Supplier<List<Processing>> s) { extra.add(s); return this; }
+
+    public ModernRecipes install() {
+        // after the host has emptied and filled its lists
+        if (host != null) MinecraftForge.EVENT_BUS.register(new Object() {
+            @SubscribeEvent(priority = EventPriority.LOWEST) public void late(RegistryEvent.Register<IRecipe> ev) {
+                machines.forEach((type, l) -> host.machines.computeIfAbsent(type, k -> new ArrayList<>()).addAll(l));
+            }
+        });
+        MinecraftForge.EVENT_BUS.register(this);
+        return this;
+    }
+
+    private void machine(String path, String type, JsonObject o) {
+        String tag = null;
+        if (o.has("ingredients")) for (JsonElement e : o.getAsJsonArray("ingredients")) if (isFluid(e) && e.getAsJsonObject().has("tag") && variants.containsKey(e.getAsJsonObject().get("tag").getAsString())) tag = e.getAsJsonObject().get("tag").getAsString();
+        if (tag == null) { machines.get(type).add(processing(path, type, o)); return; }
+        String was = fluidNames.get(tag);
+        String[] names = variants.get(tag);
+        for (int i = 0; i < names.length; i++) {
+            fluidNames.put(tag, names[i]);
+            machines.get(type).add(processing(i == 0 ? path : path + "_" + i, type, o));
+        }
+        fluidNames.put(tag, was == null ? names[0] : was);
+    }
 
     public List<Processing> all(String type) { return Collections.unmodifiableList(machines.getOrDefault(type, Collections.emptyList())); }
 
@@ -268,9 +300,7 @@ public final class ModernRecipes {
                     if (o.has("neoforge:conditions")) for (JsonElement c : o.getAsJsonArray("neoforge:conditions")) if (!holds(c.getAsJsonObject())) throw new Skip("condition");
                     if (type.equals(sequence)) { assemble(path, o); continue; }
                     if (machines.containsKey(type)) {
-                        Processing p = processing(path, type, o);
-                        machines.get(type).add(p);
-                        LOG.debug("[{}] {}: {}", port, path, p);
+                        machine(path, type, o);
                         continue;
                     }
                     ItemStack out = result(o.getAsJsonObject("result"));
@@ -296,6 +326,7 @@ public final class ModernRecipes {
                 }
             }
         } finally { close(); }
+        for (java.util.function.Supplier<List<Processing>> s : extra) for (Processing p : s.get()) machines.computeIfAbsent(p.type, k -> new ArrayList<>()).add(p);
         StringBuilder m = new StringBuilder();
         machines.forEach((k, l) -> m.append(", ").append(k).append(' ').append(l.size()));
         grids.forEach((k, l) -> m.append(", ").append(k).append(' ').append(l.size()));
@@ -476,6 +507,7 @@ public final class ModernRecipes {
         Supplier<ItemStack> own = items.get(id);
         if (own != null) return own.get();
         if (id.startsWith("minecraft:")) return ModernItems.exact(id);
+        if (host != null && id.startsWith(host.ns + ":")) return host.stack(id);
         ResourceLocation rl = new ResourceLocation(id);
         // the items of other mods went by other ids and metas in 1.12
         return id.startsWith(ns + ":") && ForgeRegistries.ITEMS.containsKey(rl) ? new ItemStack(ForgeRegistries.ITEMS.getValue(rl)) : ItemStack.EMPTY;

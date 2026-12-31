@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.70.69.18
+- `PipeFlow.drive` / `relax`: a machine can put pressure on a fixed way of pipes without a pump.
+- `ModernRecipes.into` (recipes of an addon in the machines of its host), `variants` and `extra`.
+- `ModernAssetFixer`: block and item textures that are wider than high (1.14+) are made square.
+
 ## 3.69.69.18
 - `XnaParticles`: particle systems of XNA games (Particles 3D) with the arithmetic of their shader, from a JSON of settings.
 - `SheetBlasts`: explosions from sprite sheets. `SurfaceDecals`: pictures of any size cut to the real faces of blocks. `ScreenSplats`: blood on the lens, camera shake.
