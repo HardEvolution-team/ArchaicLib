@@ -15,7 +15,7 @@ public record BeamTrace(Vec3d start,Vec3d end,EnumFacing side,List<Contact> cont
         if(wall!=null)end=wall.hitVec;
         List<Contact> found=new ArrayList<>();
         for(EntityLivingBase e:source.world.getEntitiesWithinAABB(EntityLivingBase.class,Flight.box(start,end).grow(radius+1))) {
-            if(e==source || !e.isEntityAlive() || !e.canBeCollidedWith() || e instanceof EntityPlayer p && p.isSpectator())continue;
+            if(e==source || !e.isEntityAlive() || !(e.canBeCollidedWith() || e instanceof HitShapes) || e instanceof EntityPlayer p && p.isSpectator())continue;
             AxisAlignedBB box=e.getEntityBoundingBox().grow(radius);
             RayTraceResult hit=box.contains(start)?null:box.calculateIntercept(start,end);
             if(hit!=null)found.add(new Contact(e,hit.hitVec));

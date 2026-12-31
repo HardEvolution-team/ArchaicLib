@@ -40,6 +40,13 @@ public final class GunClient {
          */
         void draw(ItemStack stack,long sinceShot,long sinceReload,long sinceTaken,float partial);
     }
+    /** Ammunition and crosshair as the original game shows them; with one of these the vanilla crosshair is hidden. */
+    public interface HudView {void draw(ItemStack stack,net.minecraft.client.gui.ScaledResolution screen,long sinceShot,float partial);}
+    private static final java.util.Map<net.minecraft.item.Item,HudView> HUDS=new java.util.HashMap<>();
+    public static void hud(net.minecraft.item.Item gun,HudView view) {HUDS.put(gun,view);}
+    /** Runs with every shot of the player on this client. */
+    public static java.util.function.Consumer<ItemStack> shotEffect;
+
     public static void view(net.minecraft.item.Item gun,HandView view) {VIEWS.put(gun,view);}
 
     public static void init() {
@@ -92,6 +99,7 @@ public final class GunClient {
                     mc.player.rotationPitch-=g.kick*0.15f;
                     mc.player.rotationYaw+=(mc.player.getRNG().nextFloat()-0.5f)*g.kick*0.2f;
                     if(!g.revolver)casing(g,g.shellDelay);
+                    if(shotEffect!=null)shotEffect.accept(s);
                 }
             }
         }
@@ -137,10 +145,16 @@ public final class GunClient {
         GlStateManager.disableRescaleNormal();
     }
 
+    @SubscribeEvent public static void crosshair(RenderGameOverlayEvent.Pre e) {
+        if(e.getType()==RenderGameOverlayEvent.ElementType.CROSSHAIRS && Minecraft.getMinecraft().gameSettings.thirdPersonView==0
+                && !gun().isEmpty() && HUDS.containsKey(gun().getItem()))e.setCanceled(true);
+    }
     @SubscribeEvent public static void hud(RenderGameOverlayEvent.Post e) {
         if(e.getType()!=RenderGameOverlayEvent.ElementType.HOTBAR || gun().isEmpty())return;
         ItemStack s=gun();
         ItemGun g=(ItemGun)s.getItem();
+        HudView own=HUDS.get(g);
+        if(own!=null) {own.draw(s,e.getResolution(),Minecraft.getSystemTime()-shot,e.getPartialTicks());return;}
         String text=g.magazine(s)+" / "+g.reserve(s);
         Minecraft mc=Minecraft.getMinecraft();
         mc.fontRenderer.drawStringWithShadow(text,e.getResolution().getScaledWidth()-mc.fontRenderer.getStringWidth(text)-8,

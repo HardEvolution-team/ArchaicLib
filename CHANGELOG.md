@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.69.69.18
+- `XnaParticles`: particle systems of XNA games (Particles 3D) with the arithmetic of their shader, from a JSON of settings.
+- `SheetBlasts`: explosions from sprite sheets. `SurfaceDecals`: pictures of any size cut to the real faces of blocks. `ScreenSplats`: blood on the lens, camera shake.
+- `TumblingParts`: thrown models that roll, bounce and settle.
+- `HitShapes` and `BoneSpheres`: hit spheres on the bones of a `BakedSkin`, for guns and, as entity parts, for everything else.
+- `SphereMob`: a mob without vanilla tasks that chooses its clips, is hit on its bones and wounds without the knock back of Minecraft.
+- `GunSpec.wall`, `GunSpec.launch`, `GunClient.hud`, `GunClient.shotEffect`; `FxNet`: one message for client effects.
+
 ## 3.68.69.18
 - `ai.WalkWatchdog`: notices a mob that wants to walk but stays on one spot, whatever the reason: plan again, give the target up, rescue.
 - `ai.SwatNearby`: peaceful mobs hit enemies within reach while they keep working or running away.

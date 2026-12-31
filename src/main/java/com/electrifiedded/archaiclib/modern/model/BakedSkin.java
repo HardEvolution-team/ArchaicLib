@@ -63,6 +63,22 @@ public final class BakedSkin {
     public int start(int clip) {return clip==0?0:clips[clip-1];}
     public int length(int clip) {return clips[clip]-start(clip);}
 
+    /** Where a point that hangs on a bone is in this frame; out gets x y z. */
+    public void point(int frame,int bone,double x,double y,double z,double[] out) {
+        int m=(Math.max(0,Math.min(frames-1,frame))*stride+bone)*12;
+        for(int r=0;r<3;r++,m+=4)out[r]=matrices[m]*x+matrices[m+1]*y+matrices[m+2]*z+matrices[m+3];
+    }
+    /** The rotation (rows of three, without scale) and place of a bone in this frame. */
+    public float[] turn(int frame,int bone) {
+        int m=(Math.max(0,Math.min(frames-1,frame))*stride+bone)*12;
+        float[] t=new float[9];
+        for(int c=0;c<3;c++) {
+            float x=matrices[m+c],y=matrices[m+4+c],z=matrices[m+8+c],l=Math.max(1e-6f,(float)Math.sqrt(x*x+y*y+z*z));
+            t[c]=x/l;t[3+c]=y/l;t[6+c]=z/l;
+        }
+        return t;
+    }
+
     /** Position (3) and normal (3) of every vertex in this frame. */
     public void pose(int frame,float[] out) {
         for(int v=0;v<vertices;v++) {

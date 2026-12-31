@@ -106,6 +106,7 @@ public class ItemGun extends Item {
         Random r=p.getRNG();
         Vec3d from=p.getPositionEyes(1);
         Vec3d dir=p.getLook(1).add(r.nextGaussian()*spec.spread,r.nextGaussian()*spec.spread,r.nextGaussian()*spec.spread).normalize();
+        if(spec.launch!=null) {spec.launch.launch(p,dir,spec);return;}
         if(spec.rocket!=null) {
             EntityRocket rocket=new EntityRocket(p.world,p,spec);
             rocket.shoot(dir.x,dir.y,dir.z,spec.rocketSpeed,0);
@@ -115,17 +116,26 @@ public class ItemGun extends Item {
         Vec3d to=from.add(dir.scale(96));
         RayTraceResult wall=p.world.rayTraceBlocks(from,to,false,true,false);
         if(wall!=null)to=wall.hitVec;
-        Entity best=null;Vec3d at=to;double near=from.squareDistanceTo(to);
-        for(Entity e:p.world.getEntitiesWithinAABBExcludingEntity(p,p.getEntityBoundingBox().expand(to.x-from.x,to.y-from.y,to.z-from.z).grow(1))) {
-            if(!e.canBeCollidedWith())continue;
+        Entity best=null;HitShapes.Strike shape=null;Vec3d at=to;double near=from.squareDistanceTo(to);
+        for(Entity e:p.world.getEntitiesWithinAABBExcludingEntity(p,p.getEntityBoundingBox().expand(to.x-from.x,to.y-from.y,to.z-from.z).grow(8))) {
+            if(e instanceof HitShapes body) {
+                // its own shapes, wherever they are around the box
+                HitShapes.Strike s=body.strike(from,to,spec);
+                if(s!=null && from.squareDistanceTo(s.at())<near) {near=from.squareDistanceTo(s.at());best=e;shape=s;at=s.at();}
+                continue;
+            }
+            if(!e.canBeCollidedWith() || e instanceof MultiPartEntityPart part && part.parent instanceof HitShapes)continue;
             RayTraceResult hit=e.getEntityBoundingBox().grow(0.1).calculateIntercept(from,to);
-            if(hit!=null && from.squareDistanceTo(hit.hitVec)<near) {near=from.squareDistanceTo(hit.hitVec);best=e;at=hit.hitVec;}
+            if(hit!=null && from.squareDistanceTo(hit.hitVec)<near) {near=from.squareDistanceTo(hit.hitVec);best=e;shape=null;at=hit.hitVec;}
         }
         if(spec.explosion>0) {p.world.createExplosion(p,at.x,at.y,at.z,spec.explosion,false);return;}
         if(best!=null) {
             best.hurtResistantTime=0;
-            if(best instanceof ShotTarget)((ShotTarget)best).shot(p,at,spec.damage);
+            if(shape!=null)((HitShapes)best).shot(p,from,shape,spec);
+            else if(best instanceof ShotTarget)((ShotTarget)best).shot(p,at,spec.damage);
             else best.attackEntityFrom(DamageSource.causePlayerDamage(p),spec.damage);
+        } else if(wall!=null && spec.wall!=null) {
+            spec.wall.hit(p,wall,spec);
         } else if(wall!=null) {
             p.getServerWorld().spawnParticle(EnumParticleTypes.SMOKE_NORMAL,at.x,at.y,at.z,3,0.02,0.02,0.02,0.01);
         }

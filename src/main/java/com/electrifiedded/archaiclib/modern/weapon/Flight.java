@@ -34,7 +34,7 @@ public final class Flight {
         boolean hit=wall!=null;
         if(padding>=0) {
             for(EntityLivingBase e:world.getEntitiesWithinAABB(EntityLivingBase.class,Flight.box(position,next).grow(Math.max(.5,padding)))) {
-                if(e==shooter || !e.isEntityAlive() || !e.canBeCollidedWith() || e instanceof EntityPlayer p && p.isSpectator()) continue;
+                if(e==shooter || !e.isEntityAlive() || !(e.canBeCollidedWith() || e instanceof HitShapes) || e instanceof EntityPlayer p && p.isSpectator()) continue;
                 AxisAlignedBB box=e.getEntityBoundingBox().grow(padding);
                 if(box.contains(position)) {victim=e;return true;}
                 RayTraceResult collision=box.calculateIntercept(position,next);
@@ -61,7 +61,7 @@ public final class Flight {
     public static List<EntityLivingBase> contacts(Entity source,Vec3d start,Vec3d end,double radius) {
         List<EntityLivingBase> hits=new ArrayList<>();
         for(EntityLivingBase e:source.world.getEntitiesWithinAABB(EntityLivingBase.class,Flight.box(start,end).grow(radius))) {
-            if(e==source || !e.isEntityAlive() || !e.canBeCollidedWith() || e instanceof EntityPlayer p && p.isSpectator()) continue;
+            if(e==source || !e.isEntityAlive() || !(e.canBeCollidedWith() || e instanceof HitShapes) || e instanceof EntityPlayer p && p.isSpectator()) continue;
             AxisAlignedBB box=e.getEntityBoundingBox().grow(radius);
             if(box.contains(start) || box.calculateIntercept(start,end)!=null) hits.add(e);
         }

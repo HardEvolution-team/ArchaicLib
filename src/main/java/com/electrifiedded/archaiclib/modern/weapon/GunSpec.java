@@ -29,4 +29,12 @@ public final class GunSpec {
     /** A flying round (EntityRocket) in place of the ray, when not null. */
     public ResourceLocation rocket,rocketTexture;
     public float rocketScale=0.04f,rocketSpeed=1.6f;
+
+    /** What a bullet does to a wall in place of the puff of smoke; and the round of a launcher in place of EntityRocket. Server side. */
+    public interface WallHit {void hit(net.minecraft.entity.player.EntityPlayerMP by,net.minecraft.util.math.RayTraceResult wall,GunSpec gun);}
+    public interface Launch {void launch(net.minecraft.entity.player.EntityPlayerMP by,net.minecraft.util.math.Vec3d dir,GunSpec gun);}
+    /** A number of the mod for this gun, such as the slot it has in the original game. */
+    public int slot=-1;
+    public WallHit wall;
+    public Launch launch;
 }

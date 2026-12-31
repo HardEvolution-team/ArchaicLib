@@ -17,7 +17,7 @@ public record CombatRay(Vec3d end, List<EntityLivingBase> hits) {
         List<Hit> contacts = new ArrayList<>();
         for (EntityLivingBase e : player.world.getEntitiesWithinAABB(EntityLivingBase.class,
                 Flight.box(origin, end).grow(1))) {
-            if (e == player || !e.isEntityAlive() || !e.canBeCollidedWith()
+            if (e == player || !e.isEntityAlive() || !(e.canBeCollidedWith() || e instanceof HitShapes)
                     || e instanceof EntityPlayer other && other.isSpectator()) continue;
             AxisAlignedBB box = e.getEntityBoundingBox().grow(e.getCollisionBorderSize());
             RayTraceResult contact = box.calculateIntercept(origin, end);
