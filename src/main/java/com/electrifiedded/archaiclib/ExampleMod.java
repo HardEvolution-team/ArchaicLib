@@ -35,6 +35,7 @@ public class ExampleMod {
     @Mod.EventHandler
     public void serverStarting(net.minecraftforge.fml.common.event.FMLServerStartingEvent event) {
         com.electrifiedded.archaiclib.modern.babaika.BabaikaFactory.serverStarting(event);
+        event.registerServerCommand(new com.electrifiedded.archaiclib.modern.sublevel.CommandSubLevel());
         com.electrifiedded.archaiclib.haev.HaevModule.INSTANCE.serverStarting(event);
         if (Boolean.getBoolean("archaiclib.testCommands")) event.registerServerCommand(new com.electrifiedded.archaiclib.debug.GenTestCommand());
     }
@@ -51,6 +52,7 @@ public class ExampleMod {
         net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new net.minecraft.util.ResourceLocation(Reference.MOD_ID, "contraption"), com.electrifiedded.archaiclib.modern.contraption.EntityDriven.class, Reference.MOD_ID + ".contraption", 2, this, 160, 20, false);
         net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new net.minecraft.util.ResourceLocation(Reference.MOD_ID, "glue"), com.electrifiedded.archaiclib.modern.contraption.EntityGlue.class, Reference.MOD_ID + ".glue", 3, this, 160, Integer.MAX_VALUE, false);
         com.electrifiedded.archaiclib.modern.contraption.ContraptionNet.install();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.electrifiedded.archaiclib.modern.sublevel.SubLevels.Events());
         LOGGER.info("Hello From {}!", Reference.MOD_NAME);
         LOGGER.info("Proxy is {}", proxy);
         com.electrifiedded.archaiclib.haev.HaevIdFix.install();

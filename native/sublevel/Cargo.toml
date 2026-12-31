@@ -1,0 +1,17 @@
+[package]
+name = "archaic_sublevel"
+version = "1.0.0"
+edition = "2021"
+license = "LicenseRef-HE-RSAL-1.1"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rapier3d-f64 = "0.36"
+jni = "0.21"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

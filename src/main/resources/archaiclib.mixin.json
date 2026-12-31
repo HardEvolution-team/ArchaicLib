@@ -30,6 +30,8 @@
   ],
   "mixins": [
     "v189.EntityFireballMixin",
+    "SubLevelChunkProviderMixin",
+    "SubLevelBlockChangeMixin",
     "EntityScalePlayerMixin",
     "WorldBlastBatchMixin",
     "AdvancementManagerMixin",

@@ -28,3 +28,6 @@ gradle-app.setting
 # third-party compile jars, never published
 libs/
 __pycache__/
+
+# Rust build of the physics library
+native/**/target/

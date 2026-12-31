@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.73.69.18
+- Sub-levels, first stage (`modern.sublevel`, server side): structures of blocks that fall, turn and collide, as in Sable (own code, physics by Rapier). Blocks live in far plots of the same world with their tiles; sub-levels split when they come apart and are saved with the world. Command `/sublevel`.
+- **Players do not see them yet**: client rendering, standing on them and using their blocks come next, so assembled blocks look as if they vanished.
+- The physics library is in the jar for Windows x64 only.
+
 ## 3.72.69.18
 - `entity.EntityScale`: the size of a creature as a whole (hit box, eye height, model, reach for creatures), synced.
 - `client.Tipsy`: a drunk player - rolling camera, wandering steps, drifting aim.
