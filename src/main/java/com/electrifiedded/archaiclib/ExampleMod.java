@@ -56,6 +56,7 @@ public class ExampleMod {
         com.electrifiedded.archaiclib.haev.HaevIdFix.install();
         com.electrifiedded.archaiclib.original.OriginalModAssets.setGameDir(net.minecraftforge.fml.common.Loader.instance().getConfigDir().getParentFile());
         proxy.initLegacyRendering();
+        com.electrifiedded.archaiclib.flux.FluxModule.preInit();
         com.electrifiedded.archaiclib.haev.HaevModule.INSTANCE.preInit(event);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.modern.potion.ModernEffects.class);
         com.electrifiedded.archaiclib.ghost.GhostRecipeTransfer.initNetwork();

@@ -43,11 +43,13 @@ public class HaevModule {
         // GUIs: ArchaicLib has one handler per mod; ModernMenus.Handler forwards our ids to CommonGuiHandler
         com.electrifiedded.archaiclib.modern.gui.ModernGuis.init();
         com.electrifiedded.archaiclib.modern.gui.ModernMenus.init();
-        MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.haev.api.explosion.ExplosionEngine.INSTANCE);
-        com.electrifiedded.archaiclib.haev.api.explosion.ExplosionFxNetwork.register();
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.EXPLOSIONS) {
+            MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.haev.api.explosion.ExplosionEngine.INSTANCE);
+            com.electrifiedded.archaiclib.haev.api.explosion.ExplosionFxNetwork.register();
+        }
         // GUI key bindings (KeyBindElement): client-side store + in-game press polling
         if (event.getSide().isClient()) {
-            com.electrifiedded.archaiclib.haev.client.explosion.ExplosionFx.init();
+            if (com.electrifiedded.archaiclib.config.Modules.AtStart.EXPLOSIONS) com.electrifiedded.archaiclib.haev.client.explosion.ExplosionFx.init();
             com.electrifiedded.archaiclib.haev.api.gui.client.GuiKeyBinds.init(event.getModConfigurationDirectory().toPath());
         }
         // HellYeah energy: register the capability, then put the network manager on the server bus
@@ -57,6 +59,16 @@ public class HaevModule {
         // Item and fluid transport pipes: each manager owns its grids and ticks them centrally.
         MinecraftForge.EVENT_BUS.register(ItemTransportManager.INSTANCE);
         MinecraftForge.EVENT_BUS.register(FluidTransportManager.INSTANCE);
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) initRealisticEnergy(event);
+        // Item temperature system: register the capability (attached to every stack via
+        // TemperatureItemProvider) and put the simulation on the server tick bus.
+        com.electrifiedded.archaiclib.haev.api.thermal.TemperatureCapability.register();
+        MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.haev.thermal.TemperatureManager.INSTANCE);
+        // Climate / body temperature: one switch (config enabled=false => no handlers, no packets).
+        com.electrifiedded.archaiclib.haev.climate.ClimateSystem.preInit(event.getSide().isClient());
+    }
+
+    private static void initRealisticEnergy(FMLPreInitializationEvent event) {
         // Realistic Energy Engine: the network manager assembles and solves each wire grid's circuit.
         MinecraftForge.EVENT_BUS.register(ReeNetworkManager.INSTANCE);
         // REE network channel (router reset + free-wire client sync).
@@ -93,12 +105,6 @@ public class HaevModule {
         partSync.install();
         MinecraftForge.EVENT_BUS.register(partSync);
         MinecraftForge.EVENT_BUS.register(new com.electrifiedded.archaiclib.haev.example.ree.part.PartInteraction());
-        // Item temperature system: register the capability (attached to every stack via
-        // TemperatureItemProvider) and put the simulation on the server tick bus.
-        com.electrifiedded.archaiclib.haev.api.thermal.TemperatureCapability.register();
-        MinecraftForge.EVENT_BUS.register(com.electrifiedded.archaiclib.haev.thermal.TemperatureManager.INSTANCE);
-        // Climate / body temperature: one switch (config enabled=false => no handlers, no packets).
-        com.electrifiedded.archaiclib.haev.climate.ClimateSystem.preInit(event.getSide().isClient());
     }
 
     /**
@@ -112,10 +118,12 @@ public class HaevModule {
     }
 
     public void serverStarting(FMLServerStartingEvent event) {
-        MultiblockToolBootstrap.registerCommands(event);
-        event.registerServerCommand(new com.electrifiedded.archaiclib.haev.api.explosion.HaevBoomCommand());
-        event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.ReeDemo.Command());
-        event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.part.SchematicCommand());
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.STRUCTURE_TOOLS) MultiblockToolBootstrap.registerCommands(event);
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.EXPLOSIONS) event.registerServerCommand(new com.electrifiedded.archaiclib.haev.api.explosion.HaevBoomCommand());
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) {
+            event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.ReeDemo.Command());
+            event.registerServerCommand(new com.electrifiedded.archaiclib.haev.example.ree.part.SchematicCommand());
+        }
         event.registerServerCommand(new com.electrifiedded.archaiclib.haev.climate.ClimateCommand());
     }
 

@@ -38,6 +38,7 @@ public final class HatchBlocks {
 
     @SubscribeEvent
     public static void onRegisterBlocks(RegistryEvent.Register<Block> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.HATCHES) return;
         if (com.electrifiedded.archaiclib.haev.HaevTab.ic2()) registerEnergyHatches();
         itemHatch         = reg(new BlockMultiblockHatch("item_hatch",          TileItemHatch::new),         TileItemHatch.class,         "item_hatch");
         fluidHatch        = reg(new BlockMultiblockHatch("fluid_hatch",         TileFluidHatch::new),        TileFluidHatch.class,        "fluid_hatch");
@@ -60,6 +61,7 @@ public final class HatchBlocks {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.HATCHES) return;
         for (Block b : ALL) {
             event.getRegistry().register(new ItemBlock(b).setRegistryName(b.getRegistryName()));
         }
@@ -68,6 +70,7 @@ public final class HatchBlocks {
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.HATCHES) return;
         for (Block b : ALL) {
             Item item = Item.getItemFromBlock(b);
             ModelLoader.setCustomModelResourceLocation(item, 0,

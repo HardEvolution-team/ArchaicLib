@@ -16,6 +16,7 @@ public final class ExplosionApi {
                 || center.y < 0 || center.y >= 256 || Math.abs(center.x) + spec.radius() > 30_000_000
                 || Math.abs(center.z) + spec.radius() > 30_000_000)
             throw new IllegalArgumentException("Explosion outside world bounds");
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.EXPLOSIONS) return PlainExplosion.detonate(world, center, spec);
         return ExplosionEngine.INSTANCE.enqueue(world, center, spec);
     }
 }

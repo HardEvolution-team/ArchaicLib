@@ -26,6 +26,7 @@ public final class GuiDebugBootstrap {
 
     @SubscribeEvent
     public static void onRegisterBlocks(RegistryEvent.Register<Block> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         BlockGuiDebug b = new BlockGuiDebug();
         b.setCreativeTab(com.electrifiedded.archaiclib.haev.HaevTab.TAB);
         event.getRegistry().register(b);
@@ -34,12 +35,14 @@ public final class GuiDebugBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         event.getRegistry().register(new ItemBlock(block).setRegistryName(block.getRegistryName()));
     }
 
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         Item item = Item.getItemFromBlock(block);
         ModelLoader.setCustomModelResourceLocation(item, 0, new ModelResourceLocation(block.getRegistryName(), "normal"));
     }

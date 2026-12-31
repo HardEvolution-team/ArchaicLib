@@ -26,8 +26,7 @@ public final class RigPlayer {
         float t=(float)(now-start);
         clip.sample(t,pose);
         if(from!=null && fade>0 && t<fade) {
-            float f=Math.max(0,t/fade);
-            for(int i=0;i<pose.length;i++)pose[i]=from[i]+(pose[i]-from[i])*f;
+            UnityRig.mix(from,pose,Math.max(0,t/fade),pose);
         }
         return pose;
     }

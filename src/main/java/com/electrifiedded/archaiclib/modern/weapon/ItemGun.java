@@ -7,6 +7,7 @@ import net.minecraft.item.*;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
+import net.minecraft.world.World;
 import net.minecraft.util.text.TextComponentString;
 
 /** A gun that shoots a ray: left button fires, the reload key loads. Ammunition lives in the stack. */
@@ -40,7 +41,12 @@ public class ItemGun extends Item {
     void fire(EntityPlayerMP p,ItemStack s) {
         NBTTagCompound t=tag(s);
         long now=p.world.getTotalWorldTime()*3; // in frames: 3 per tick
-        if(now<t.getLong("loaded")*3 || now+2<t.getLong("next"))return;
+        if(now+2<t.getLong("next"))return;
+        if(spec.insert>0 && t.hasKey("insertAt")) {
+            if(magazine(s)<=0)return;
+            cancelInsert(t);
+        }
+        if(now<t.getLong("loaded")*3)return;
         t.setLong("next",Math.max(now,t.getLong("next"))+spec.delay);
         if(t.getInteger("mag")<=0) {
             play(p,spec.empty);
@@ -56,10 +62,40 @@ public class ItemGun extends Item {
         NBTTagCompound t=tag(s);
         long time=p.world.getTotalWorldTime();
         int mag=t.getInteger("mag"),take=Math.min(spec.magazine-mag,t.getInteger("ammo"));
-        if(time<t.getLong("loaded") || take<=0)return;
+        if(time<t.getLong("loaded") || take<=0 || t.hasKey("insertAt"))return;
+        if(spec.insert>0) {
+            t.setLong("insertAt",time*3+spec.reload+spec.insert);
+            t.setLong("loaded",time+(spec.reload+take*spec.insert+2)/3);
+            return;
+        }
         t.setInteger("mag",mag+take);t.setInteger("ammo",t.getInteger("ammo")-take);
         t.setLong("loaded",time+spec.reload/3);
         play(p,spec.cock);
+    }
+
+    private static void cancelInsert(NBTTagCompound t) {
+        t.removeTag("insertAt");
+        t.removeTag("loaded");
+    }
+
+    @Override public void onUpdate(ItemStack s,World world,Entity holder,int slot,boolean selected) {
+        if(world.isRemote || spec.insert<=0 || !s.hasTagCompound())return;
+        NBTTagCompound t=s.getTagCompound();
+        if(!t.hasKey("insertAt"))return;
+        if(!(holder instanceof EntityPlayerMP p) || p.getHeldItemMainhand()!=s || !p.isEntityAlive()
+                || p.isSpectator() || magazine(s)>=spec.magazine || reserve(s)<=0) {
+            cancelInsert(t);
+            return;
+        }
+        long due=t.getLong("insertAt"),now=world.getTotalWorldTime()*3;
+        if(now<due)return;
+        // A dropped or stored stack must not catch up on missed rounds.
+        if(now-due>=spec.insert) {cancelInsert(t);return;}
+        t.setInteger("mag",magazine(s)+1);
+        t.setInteger("ammo",reserve(s)-1);
+        play(p,spec.cock);
+        if(magazine(s)>=spec.magazine || reserve(s)==0)cancelInsert(t);
+        else t.setLong("insertAt",due+spec.insert);
     }
 
     private static void play(EntityPlayer p,SoundEvent s) {

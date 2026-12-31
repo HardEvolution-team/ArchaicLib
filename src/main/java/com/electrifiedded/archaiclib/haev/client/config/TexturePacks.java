@@ -3,7 +3,7 @@ package com.electrifiedded.archaiclib.haev.client.config;
 import com.electrifiedded.archaiclib.haev.Tags;
 import net.minecraftforge.common.config.Config;
 
-/** Texture packs that come with the library, one group of settings for each. */
+/** Texture packs that come with the library, one group of settings for each. They are switched on in {@code Modules}. */
 @Config(modid = Tags.MOD_ID, name = Tags.MOD_ID + "/texture_packs")
 @Config.LangKey("archaiclib.texturePacks")
 public class TexturePacks {
@@ -11,10 +11,6 @@ public class TexturePacks {
     public static Gothic gothic = new Gothic();
 
     public static class Gothic {
-        @Config.LangKey("archaiclib.gothic.enabled")
-        @Config.Comment("Gothic pictures for the blocks of the game and of many mods, above all other resource packs. Switching it loads textures and models again")
-        public boolean enabled = false;
-
         @Config.LangKey("archaiclib.gothic.resolution")
         @Config.Comment("Size of the pictures in the block atlas. The Horror shader always draws them with 1024. X1024 needs a lot of memory")
         public Resolution resolution = Resolution.X512;

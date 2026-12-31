@@ -10,9 +10,6 @@ public class WorldShaders {
     public static Horror horror = new Horror();
 
     public static class Horror {
-        @Config.LangKey("archaiclib.horror.enabled")
-        public boolean enabled = false;
-
         @Config.LangKey("archaiclib.horror.quality")
         @Config.Comment("0 = fast, 1 = normal, 2 = high: steps of shadows, fog, clouds and reflections")
         @Config.RangeInt(min = 0, max = 2)

@@ -52,6 +52,10 @@ public final class RigRenderer {
      * r g b multiply the lit colour, for hurt entities
      */
     public static void draw(UnityRig rig,float[] pose,Light light,float r,float g,float b) {
+        draw(rig,pose,light,r,g,b,null);
+    }
+    /** Per-instance equipment visibility without changing the shared rig or its pose. */
+    public static void draw(UnityRig rig,float[] pose,Light light,float r,float g,float b,java.util.function.Predicate<UnityRig.Material> visible) {
         if(!loaded) {loaded=true;STANDARD.load();}
         boolean own=STANDARD.valid() && !HorrorPass.drawing() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)==0;
         skinned=rig.skin(pose,skinned);
@@ -73,6 +77,7 @@ public final class RigRenderer {
             for(int pass=0;pass<2;pass++)for(UnityRig.Part part:rig.parts) {
                 UnityRig.Material m=part.material;
                 if(m.mode>=UnityRig.BLEND!=(pass==1))continue;
+                if(visible!=null && !visible.test(m))continue;
                 if(pass==1) {
                     GlStateManager.enableBlend();GlStateManager.depthMask(false);
                     GlStateManager.blendFunc(GL11.GL_SRC_ALPHA,m.mode==UnityRig.ADD?GL11.GL_ONE:GL11.GL_ONE_MINUS_SRC_ALPHA);

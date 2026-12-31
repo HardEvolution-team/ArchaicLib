@@ -97,7 +97,7 @@ public final class GothicPack implements IResourcePack {
 
     /** Before the first loading of resources. */
     public static void install() {
-        active = TexturePacks.gothic.enabled;
+        active = com.electrifiedded.archaiclib.config.Modules.gothicTextures;
         resolution = TexturePacks.gothic.resolution.side;
         if (active) prepare();
     }
@@ -209,7 +209,7 @@ public final class GothicPack implements IResourcePack {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void changed(ConfigChangedEvent.OnConfigChangedEvent e) {
-        boolean on = TexturePacks.gothic.enabled;
+        boolean on = com.electrifiedded.archaiclib.config.Modules.gothicTextures;
         int side = TexturePacks.gothic.resolution.side;
         if (!Tags.MOD_ID.equals(e.getModID()) || active == on && (!on || resolution == side)) return;
         resolution = side;
@@ -218,7 +218,7 @@ public final class GothicPack implements IResourcePack {
         // The game goes on while the pictures are made, then only models and textures are loaded again: no sounds, languages or shaders.
         CompletableFuture<?> ready = on ? prepare() : CompletableFuture.completedFuture(null);
         ready.whenComplete((r, x) -> mc.addScheduledTask(() -> {
-            if (TexturePacks.gothic.enabled != on || TexturePacks.gothic.resolution.side != side) return;    // changed again meanwhile
+            if (com.electrifiedded.archaiclib.config.Modules.gothicTextures != on || TexturePacks.gothic.resolution.side != side) return;    // changed again meanwhile
             active = on;
             long made = System.nanoTime();
             FMLClientHandler.instance().refreshResources(VanillaResourceType.TEXTURES, VanillaResourceType.MODELS);

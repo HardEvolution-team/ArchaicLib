@@ -32,6 +32,7 @@ public class JEICompat implements IModPlugin {
 
     @Override
     public void register(IModRegistry registry) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.JEI_PAGES) return;
         // Constructed GUIs: JEI lookups (R/U) on displayed items.
         registry.addAdvancedGuiHandlers(new ConstructedGuiJeiHandler());
 

@@ -1,6 +1,6 @@
 package com.electrifiedded.archaiclib;
 
-import net.minecraftforge.fml.common.Loader;
+import com.electrifiedded.archaiclib.flux.core.FluxSwitches;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -21,12 +21,7 @@ public class ModMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        String[] parts = mixinClassName.split("\\.");
-        String group = parts.length > 5 ? parts[5] : "";
-        return switch (group) {
-            case "hei" -> Loader.isModLoaded("jei");
-            default -> true;
-        };
+        return !mixinClassName.startsWith("com.electrifiedded.archaiclib.mixin.flux.") || FluxSwitches.ACTIVE;
     }
 
     @Override

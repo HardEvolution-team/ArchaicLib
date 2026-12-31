@@ -2,7 +2,7 @@
 
 Shared compatibility library for Minecraft 1.12.2 on Cleanroom Loader. It lets mods written for older versions (1.5.2 – 1.8.9) and for newer versions (1.16 – 1.21) run on 1.12.2.
 
-**Version:** 3.49.68.15 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
+**Version:** 3.66.68.18 · **Minecraft:** 1.12.2 · **Loader:** Cleanroom only · **Java:** 25
 
 ## What it is
 
@@ -16,6 +16,7 @@ ArchaicLib is a library. Ported mods depend on it, so shared code lives in one p
 | Original-mod assets | `original` | Ports of All-Rights-Reserved mods read textures, sounds and data from the player's own copy of the original; missing files are downloaded and checked by SHA-256 |
 | Modern backports | `modern` | GeckoLib-format geo engine, procedural crawlers, horror AI, 1.20 blocks/items/recipes/loot/structures, kinetics, rails, contraptions, fluids, logistics |
 | HaEv utilities | `haev`, `hyg` | GUI and multiblock frameworks, pipes, energy engine, explosions, climate, shaders, grass. See [HAEV.md](HAEV.md) |
+| Unified Flux | `flux` | One energy for IC2, Forge Energy, GregTech, Mekanism, Galacticraft, BuildCraft and HBM. See [FLUX.md](FLUX.md) |
 | Shared helpers | `ai`, `world`, `structure`, `client`, `jei`, `crafting` | Path finding that digs and builds, huge explosions, deferred world generation, blueprints, JEI/HEI pages |
 
 ## Version numbers
@@ -34,6 +35,10 @@ Before 3.x: `2.X.Y` (X – backports, Y – old ports, then `2.X.Y.haev` numberi
 - Minecraft 1.12.2
 - Cleanroom Loader
 - Java 25
+
+## Config
+
+`config/archaiclib/modules.cfg` (or the first page of the config menu) switches whole modules on and off. Settings of a module lie next to it: `flux.cfg`, `hyg.cfg` (grass), `world_shaders.cfg`, `texture_packs.cfg`, `climate.cfg`, `originals.cfg`. Switching off a module that has blocks removes these blocks from existing worlds. APIs for ports have no switch: they do nothing until a port uses them.
 
 ## Using it from another mod
 

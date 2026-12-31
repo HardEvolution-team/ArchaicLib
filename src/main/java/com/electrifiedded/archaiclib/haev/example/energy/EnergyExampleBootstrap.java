@@ -42,6 +42,7 @@ public final class EnergyExampleBootstrap {
 
     @SubscribeEvent
     public static void onRegisterBlocks(RegistryEvent.Register<Block> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.ENERGY_DEVICES) return;
         generator = reg(new BlockEnergyDevice("energy_generator", TileEnergyGenerator::new),
                 TileEnergyGenerator.class, "energy_generator");
         consumer = reg(new BlockEnergyDevice("energy_consumer", TileEnergyConsumer::new),
@@ -61,6 +62,7 @@ public final class EnergyExampleBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.ENERGY_DEVICES) return;
         for (Block b : BLOCKS) {
             event.getRegistry().register(new ItemBlock(b).setRegistryName(b.getRegistryName()));
         }
@@ -71,6 +73,7 @@ public final class EnergyExampleBootstrap {
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.ENERGY_DEVICES) return;
         for (Block b : BLOCKS) {
             Item item = Item.getItemFromBlock(b);
             ModelLoader.setCustomModelResourceLocation(item, 0,

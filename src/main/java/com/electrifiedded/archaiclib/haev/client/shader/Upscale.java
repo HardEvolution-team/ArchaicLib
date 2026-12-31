@@ -104,7 +104,7 @@ public final class Upscale {
                     if (old == null || !SETTINGS.contains((String) id.get(entry))) continue;
                     MethodHandle original = blocked.bindTo(old);
                     block.set(entry, Proxy.newProxyInstance(condition.getClassLoader(), new Class<?>[]{condition}, (self, method, args) -> switch (method.getName()) {
-                        case "blocked" -> WorldShaders.horror.enabled ? null : original.invoke();
+                        case "blocked" -> com.electrifiedded.archaiclib.config.Modules.horrorShader ? null : original.invoke();
                         case "equals" -> self == args[0];
                         case "hashCode" -> System.identityHashCode(self);
                         default -> "ArchaicLib shaders or a shader pack";
@@ -117,7 +117,7 @@ public final class Upscale {
     }
 
     private static boolean wanted() {
-        if (!WorldShaders.horror.enabled || !find()) return false;
+        if (!com.electrifiedded.archaiclib.config.Modules.horrorShader || !find()) return false;
         Minecraft mc = Minecraft.getMinecraft();
         try {
             return (boolean) on.invokeExact() && mc.world != null && !mc.gameSettings.anaglyph && OpenGlHelper.isFramebufferEnabled()

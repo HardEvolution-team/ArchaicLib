@@ -38,7 +38,8 @@ public final class UnityMesh {
         Matcher m=CHANNEL.matcher(s);
         while(m.find()) {
             int stream=Integer.parseInt(m.group(1)), offset=Integer.parseInt(m.group(2));
-            int format=Integer.parseInt(m.group(3)), dim=Integer.parseInt(m.group(4));
+            // Unity 2022 encodes channel flags above the dimension nibble (e.g. 0x34).
+            int format=Integer.parseInt(m.group(3)), dim=Integer.parseInt(m.group(4)) & 15;
             channels.add(new int[]{stream,offset,format,dim});
             if(dim>0) stride[stream]=Math.max(stride[stream],offset+dim*SIZE[format]);
         }

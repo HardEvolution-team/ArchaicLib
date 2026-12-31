@@ -133,7 +133,7 @@ public final class ReeShowcase {
         if (mc.currentScreen != null) mc.displayGuiScreen(null);
         mc.gameSettings.hideGUI = index >= shots.size() || !shots.get(index).name.startsWith("demo_meter");
         // Plain picture: the shots are there to see the wires.
-        com.electrifiedded.archaiclib.haev.client.config.WorldShaders.horror.enabled = false;
+        com.electrifiedded.archaiclib.config.Modules.horrorShader = false;
         mc.player.capabilities.isFlying = true;
         if (wait > 0) { wait--; return; }
         switch (state) {

@@ -6,6 +6,8 @@ import net.minecraft.util.SoundEvent;
 /** One fire arm of a ported game. Fire delay and reload are in frames of a 60 Hz game. */
 public final class GunSpec {
     public int magazine=10,reserve=100,delay=8,reload=90,pellets=1;
+    /** With a positive insert interval, reload is the lead-in before individual rounds (60 Hz). */
+    public int insert;
     public float damage=5,spread=0.01f,kick=3,explosion;
     public boolean automatic;
     public SoundEvent fire,cock,empty;

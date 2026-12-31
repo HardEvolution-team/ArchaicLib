@@ -128,7 +128,7 @@ public final class HorrorPass {
 
     private static boolean ready() {
         WorldShaders.Horror cfg = WorldShaders.horror;
-        if (!cfg.enabled || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()
+        if (!com.electrifiedded.archaiclib.config.Modules.horrorShader || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()
                 || Minecraft.getMinecraft().world == null || ExterminatusCompat.shadersActive()) {
             if (loaded) release();
             return false;
@@ -328,7 +328,7 @@ public final class HorrorPass {
      */
     public static float farCoarseness(double x, double y, double z, int span) {
         float strength = WorldShaders.horror.farDetail;
-        if (strength <= 0 || !WorldShaders.horror.enabled || !loaded || !valid || haze == 0) return 1;
+        if (strength <= 0 || !com.electrifiedded.archaiclib.config.Modules.horrorShader || !loaded || !valid || haze == 0) return 1;
         double dx = Math.max(0, Math.max(x - camX, camX - x - span)), dy = Math.max(0, Math.max(y - camY, camY - y - span)),
                 dz = Math.max(0, Math.max(z - camZ, camZ - z - span));
         // The same thinning with height as in fog.fsh.

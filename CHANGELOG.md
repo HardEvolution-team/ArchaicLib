@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.68.69.18
+- `ai.WalkWatchdog`: notices a mob that wants to walk but stays on one spot, whatever the reason: plan again, give the target up, rescue.
+- `ai.SwatNearby`: peaceful mobs hit enemies within reach while they keep working or running away.
+- `ai.WalkArea`: which cells of a room can really be walked to.
+
+## 3.68.68.18
+- `SpriteBatch.standing`: upright frame of a sprite sheet (flames).
+- `Flight.center` and `Flight.box`: replacements for client-only parts of `AxisAlignedBB`. Beams, projectiles, blasts and combat rays no longer crash a dedicated server.
+
+## 3.67.68.18
+
+- `modern.weapon.FuelField`: fuel spilled over blocks that catches fire, spreads from stain to stain and burns out, or explodes.
+- `modern.weapon.BeamTrace.assist`: aim assist for ricochets.
+- `modern.weapon.StyleMeter.add` with a boss multiplier and separate weights for wearing out and recovering.
+
+## 3.66.68.18
+
+Fast shooters:
+
+- `modern.movement.MomentumMotion`: a player controller with its own 8 ms physics step: air strafing, dash, slide, slam, wall jumps, wall cling, slide-storage jumps, blast launches. `ArenaMotion` stays for old mods.
+- `modern.weapon.StyleMeter`: ranks, freshness of weapons and decay. `RateBank`: resources with a rate per second.
+- `modern.client.UnityCanvas` with `tools/unity_ui.py`: UI trees of Unity prefabs, layout, sliced and filled images, sliders, text; flat or in the world.
+- `UnityRig.mix`: poses blend by turning the bones; models no longer collapse in transitions with large angles.
+- `modern.client.SpriteBatch`: unlit sprites, line renderers, trails and electric arcs like in Unity.
+- `modern.weapon.BeamTrace`: beams from any point with contact points and bounces. `HitZone`: head, body, limb of any mob. `GrowingBlast`: an explosion as a growing sphere.
+
+## 3.65.68.18
+
+- Unified Flux is now a part of the library (`archaiclib.flux`, see FLUX.md): EU, FE, RF, J, MJ and gJ are one energy, 1:1. It is off by default. It switches itself on if `config/unifiedflux.cfg` of the standalone mod is found, and takes over its settings. Remove the standalone jar: while it is installed, the module stays off.
+- Unified Flux can be switched off for each mod: IC2, GregTech, Mekanism, Galacticraft, BuildCraft, HBM (`flux.cfg`).
+- All modules are now switched in one file, `config/archaiclib/modules.cfg`, or on the first page of the config menu. Switches from the older files are moved there by themselves.
+- New switches: grass as a whole, explosions, realistic electricity, energy blocks, pipes, hatches, test machines, structure tools, 1.8 resource packs, JEI pages.
+
 ## 3.56.68.17
 
 - `modern.weapon.ShotTarget`: an entity learns where a bullet of a fire arm struck it, for weak points and armour.

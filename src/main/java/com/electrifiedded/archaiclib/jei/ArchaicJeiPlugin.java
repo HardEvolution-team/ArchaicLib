@@ -17,6 +17,7 @@ public class ArchaicJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registry) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.JEI_PAGES) return;
         for (ArchaicJei.GridCategory c : ArchaicJei.categories()) {
             registry.addRecipeCategories(new GridRecipeCategory(c, registry.getJeiHelpers().getGuiHelper()));
         }
@@ -42,6 +43,7 @@ public class ArchaicJeiPlugin implements IModPlugin {
 
     @Override
     public void register(IModRegistry registry) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.JEI_PAGES) return;
         for (ArchaicJei.MachineCategory c : ArchaicJei.machineCategories()) {
             registry.addRecipes(MachineRecipeCategory.wrap(c, registry.getJeiHelpers().getStackHelper()), c.uid);
             registry.addRecipeCatalyst(c.catalyst.get(), c.uid);

@@ -26,12 +26,14 @@ public final class MultiblockBuilderBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.STRUCTURE_TOOLS) return;
         event.getRegistry().register(new ItemMultiblockBuilder());
     }
 
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.STRUCTURE_TOOLS) return;
         ModelLoader.setCustomModelResourceLocation(builder, 0,
                 new ModelResourceLocation(builder.getRegistryName(), "inventory"));
     }

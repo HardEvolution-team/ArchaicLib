@@ -27,6 +27,7 @@ public final class ReeSounds {
 
     @SubscribeEvent
     public static void onRegister(RegistryEvent.Register<SoundEvent> e) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) return;
         e.getRegistry().registerAll(SPARK, ARC_BUZZ, ARC_ROAR, CORONA, ZAP, SIZZLE);
     }
 }

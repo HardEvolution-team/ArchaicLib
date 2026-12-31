@@ -79,7 +79,7 @@ public class TrampleMap {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.world == null || mc.isGamePaused()) return;
-        if (!GrassConfig.trample.enableTrampling) {
+        if (!GrassConfig.trample.enableTrampling || !com.electrifiedded.archaiclib.config.Modules.grass) {
             if (activeCount > 0) clear();
             flush();
             return;

@@ -52,6 +52,7 @@ public final class ClimateSystem {
         if (client) com.electrifiedded.archaiclib.haev.climate.client.ClimateClient.addHandler(
                 new com.electrifiedded.archaiclib.haev.climate.client.ClimateHud());
         MinecraftForge.EVENT_BUS.register(ConfigListener.INSTANCE);
+        ClimateConfig.enabled = com.electrifiedded.archaiclib.config.Modules.climate;
         if (ClimateConfig.enabled) enable();
     }
 
@@ -83,6 +84,7 @@ public final class ClimateSystem {
         boolean wasActive = active;
         ClimateTables.reload();
         ClimateService.INSTANCE.clear();
+        ClimateConfig.enabled = com.electrifiedded.archaiclib.config.Modules.climate;
         if (ClimateConfig.enabled) enable(); else disable();
         // Tell clients — including the final "now off" when switching off.
         if ((active || wasActive) && FMLCommonHandler.instance().getMinecraftServerInstance() != null) {

@@ -60,6 +60,7 @@ public final class ReeExampleBootstrap {
 
     @SubscribeEvent
     public static void onRegisterBlocks(RegistryEvent.Register<Block> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) return;
         generator = reg(new BlockReeDevice("ree_generator", TileReeGenerator::new),
                 TileReeGenerator.class, "ree_generator");
         diodeBridge = reg(new BlockReeDevice("ree_diode_bridge", TileReeDiodeBridge::new),
@@ -85,6 +86,7 @@ public final class ReeExampleBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) return;
         for (Block b : BLOCKS) {
             event.getRegistry().register(new ItemBlock(b).setRegistryName(b.getRegistryName()));
         }
@@ -128,6 +130,7 @@ public final class ReeExampleBootstrap {
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.REALISTIC_ENERGY) return;
         for (Block b : BLOCKS) {
             Item item = Item.getItemFromBlock(b);
             ModelLoader.setCustomModelResourceLocation(item, 0,

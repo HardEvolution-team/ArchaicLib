@@ -79,6 +79,7 @@ public final class VegetationPipeline {
     }
 
     private static void renderAll(float pt) {
+        if (!com.electrifiedded.archaiclib.config.Modules.grass) return;
         // the standalone mod draws the same vegetation: never draw it twice
         if (net.minecraftforge.fml.common.Loader.isModLoaded("hyg")) return;
 

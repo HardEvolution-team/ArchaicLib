@@ -80,8 +80,10 @@ public final class GunClient {
         boolean down=mc.currentScreen==null && !s.isEmpty() && (trigger || (button<0?org.lwjgl.input.Mouse.isButtonDown(button+100):Keyboard.isKeyDown(button)));
         if(!s.isEmpty()) {
             GunSpec g=((ItemGun)s.getItem()).spec;
-            if(RELOAD.isPressed())GunNet.send(true);
-            if(down && (g.automatic || !held) && wait<=0) {
+            boolean reloading=reloadEnd>mc.world.getTotalWorldTime();
+            boolean reload=RELOAD.isPressed();
+            if(reload)GunNet.send(true);
+            if(!reload && (!reloading || g.insert>0) && down && (g.automatic || !held) && wait<=0) {
                 wait+=g.delay;
                 GunNet.send(false);
                 if(((ItemGun)s.getItem()).magazine(s)>0) {

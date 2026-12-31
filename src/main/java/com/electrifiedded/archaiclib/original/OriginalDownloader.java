@@ -116,7 +116,7 @@ public final class OriginalDownloader {
             }
             if (todo.isEmpty()) return;
             if (!autoDownload) {
-                for (Entry e : todo) fail(e, "auto download is off (config/archaiclib/originals.cfg)");
+                for (Entry e : todo) fail(e, "originalDownloads is off (config/archaiclib/modules.cfg)");
                 return;
             }
             File consentFile = new File(gameDir, "config/archaiclib/originals_consent.json");
@@ -145,8 +145,7 @@ public final class OriginalDownloader {
     private static void loadSettings(File f) {
         Configuration c = new Configuration(f);
         c.load();
-        autoDownload = c.getBoolean("autoDownload", "general", true,
-                "Download missing original mod files (needed by ARR ports for textures/sounds/data) from the links in config/archaiclib/originals/*.json");
+        autoDownload = com.electrifiedded.archaiclib.config.Modules.AtStart.ORIGINAL_DOWNLOADS;
         timeoutSeconds = c.getInt("stallTimeoutSeconds", "general", 5, 2, 300,
                 "Give up on a link when connecting, or a pause in incoming data, takes longer than this. A slow but steady download is never cut off.");
         askBeforeDownload = c.getBoolean("askBeforeDownload", "general", true,

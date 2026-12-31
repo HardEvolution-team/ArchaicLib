@@ -28,6 +28,9 @@ dependencies {
     // HaEv module: IC2 energy hatches (optional at runtime; -Pic2 adds it to the dev run)
     modCompileOnly ':industrialcraft-2:2.8.222-ex112'
     if (project.hasProperty('ic2')) modRuntimeOnly ':industrialcraft-2:2.8.222-ex112'
+    // Unified Flux: energy APIs of other mods. Plain compileOnly: Unimined does not remap file dependencies
+    compileOnly files('libs/gregtech-2.8.7-beta.jar', 'libs/Mekanism-1.12.2-9.8.3.390.jar', 'libs/NTM-Extended-1.12.2-2.0.0.jar',
+            'libs/buildcraft-all-8.0.0.jar', 'libs/Galacticraft-4.0.8.jar')
     // javax.vecmath for the multiblock 3D preview
     modImplementation 'curse.maven:codechicken-lib-cre-1328922:6898525'
 

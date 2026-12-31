@@ -24,12 +24,16 @@
     "v189.RenderItemMixin",
     "v189.ItemRendererMixin",
     "v189.LayerHeldItemMixin",
-    "v1710.ItemRenderer1710Mixin"
+    "v1710.ItemRenderer1710Mixin",
+    "flux.FontRendererMixin"
   ],
   "mixins": [
     "v189.EntityFireballMixin",
     "WorldBlastBatchMixin",
-    "AdvancementManagerMixin"
+    "AdvancementManagerMixin",
+    "flux.EnergyStorageMixin",
+    "flux.TileEnergyMixin",
+    "flux.ItemStackMixin"
   ],
   "server": [
     "RconThreadMixin"

@@ -24,8 +24,8 @@ public final class ClimateConfig {
 
     private ClimateConfig() {}
 
-    @Config.Comment({"Master switch. false = the whole temperature system is OFF: no handlers, no",
-            "capabilities, no packets, no HUD, no damage. Safe to flip at any time; player data is kept."})
+    /** The switch in force: {@code Modules.climate}, or that of the server this client plays on. */
+    @Config.Ignore
     public static boolean enabled = false;
 
     @Config.Comment("Feature modules. Each can be disabled independently of the others.")

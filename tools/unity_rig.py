@@ -71,14 +71,14 @@ class Clip:
 class Assets:
     """The exported Assets folder with a guid index of the kinds a rig can name."""
     FOLDERS = ['Mesh', 'Material', 'Texture2D', 'Resources', 'AnimationClip', 'AnimatorController']
-    def __init__(self, root, cache):
+    def __init__(self, root, cache, flat=False):
         self.root, cache = Path(root), Path(cache)
         if cache.exists(): self.index = json.loads(cache.read_text())
         else:
             self.index = {}
-            for folder in self.FOLDERS:
+            for folder in ([''] if flat else self.FOLDERS):
                 for meta in (self.root/folder).rglob('*.meta'):
-                    m = re.search(rb'guid: (\w+)', meta.open('rb').read(200))
+                    with meta.open('rb') as src: m = re.search(rb'guid: (\w+)', src.read(200))
                     if m: self.index[m[1].decode()] = str(meta.with_suffix('').relative_to(self.root))
             cache.parent.mkdir(parents=True, exist_ok=True)
             cache.write_text(json.dumps(self.index))
@@ -95,6 +95,7 @@ class Mesh:
         raw = bytes.fromhex(re.search(r'_typelessdata: (\w*)', s)[1])
         channels = [list(map(int, r)) for r in re.findall(r'- stream: (\d+)\s+offset: (\d+)\s+format: (\d+)\s+dimension: (\d+)', s)]
         stride = [0] * 16
+        for channel in channels: channel[3] &= 15  # Unity 2022: flags in upper nibble
         for st, off, f, d in channels:
             if d: stride[st] = max(stride[st], off + d * SIZE[f])
         def array(i, integer=False):
@@ -199,10 +200,10 @@ def material(assets, guid, textures):
     if shader in (200, 202, 203):  # Particles/Additive, Alpha Blended: 2 * tint * texture, unlit
         c = np.array(rgba('_TintColor', [.5] * 4)) * 2
         return textures(image), [0, 0, 0, float(min(1, c[3]))], list(c[:3]), 3 if shader == 200 else 2
-    lit = '_EMISSION' in re.search(r'm_ShaderKeywords: ?(.*)', s)[1]
+    lit = '_EMISSION' in (re.search(r'm_ShaderKeywords: ?(.*)', s) or [None, s])[1]
     return textures(image), rgba('_Color', [1] * 4), rgba('_EmissionColor', [0] * 4)[:3] if lit else [0, 0, 0], min(mode, 2)
 
-def write(path, assets, tree, root, base, clips, textures, keep=None, anchors=(), extent=None):
+def write(path, assets, tree, root, base, clips, textures, keep=None, anchors=(), extent=None, resolve=None):
     """clips: [(name, Clip or None, speed, animator uid or None)]. Clip None: rest pose, one frame.
     keep(uid) picks renderers. anchors: transforms added as bones without a mesh. Returns a summary."""
     mats, bones, matkey = [], [], {}
@@ -220,7 +221,7 @@ def write(path, assets, tree, root, base, clips, textures, keep=None, anchors=()
         for i, tri in enumerate(mesh.parts):
             guid = guids[min(i, len(guids) - 1)] if guids else ''
             if guid not in matkey:
-                m = material(assets, guid, textures) if guid else None
+                m = (resolve or material)(assets, guid, textures) if guid else None
                 matkey[guid] = -1 if m is None else len(mats)
                 if m: mats.append(m)
             if matkey[guid] >= 0 and len(tri): parts.append((matkey[guid], tri + count)); used = True

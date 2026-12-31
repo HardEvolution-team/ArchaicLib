@@ -27,7 +27,7 @@ public final class TestAssemblerBootstrap {
     static {
         // Force class-init of TileTestAssembler so RECIPES self-registers early.
         //noinspection ResultOfMethodCallIgnored
-        TileTestAssembler.RECIPES.getId();
+        if (com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) TileTestAssembler.RECIPES.getId();
     }
 
     @GameRegistry.ObjectHolder(Tags.MOD_ID + ":test_assembler")
@@ -37,6 +37,7 @@ public final class TestAssemblerBootstrap {
 
     @SubscribeEvent
     public static void onRegisterBlocks(RegistryEvent.Register<Block> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         BlockTestAssembler b = new BlockTestAssembler();
         b.setCreativeTab(com.electrifiedded.archaiclib.haev.HaevTab.TAB);
         event.getRegistry().register(b);
@@ -46,6 +47,7 @@ public final class TestAssemblerBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         event.getRegistry().register(new ItemBlock(block).setRegistryName(block.getRegistryName()));
 
         // 3D structure preview page for the assembler.
@@ -60,6 +62,7 @@ public final class TestAssemblerBootstrap {
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.TEST_MACHINES) return;
         Item item = Item.getItemFromBlock(block);
         ModelLoader.setCustomModelResourceLocation(item, 0,
                 new ModelResourceLocation(block.getRegistryName(), "formed=false,facing=north"));

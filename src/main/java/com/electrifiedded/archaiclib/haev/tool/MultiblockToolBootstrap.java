@@ -32,12 +32,14 @@ public final class MultiblockToolBootstrap {
 
     @SubscribeEvent
     public static void onRegisterItems(RegistryEvent.Register<Item> event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.STRUCTURE_TOOLS) return;
         event.getRegistry().register(new ItemStructureWand());
     }
 
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public static void onRegisterModels(ModelRegistryEvent event) {
+        if (!com.electrifiedded.archaiclib.config.Modules.AtStart.STRUCTURE_TOOLS) return;
         ModelLoader.setCustomModelResourceLocation(structureWand, 0,
                 new ModelResourceLocation(structureWand.getRegistryName(), "inventory"));
         MinecraftForge.EVENT_BUS.register(new SelectionRenderer());

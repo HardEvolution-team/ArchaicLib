@@ -298,20 +298,12 @@ public final class UnityParticles {
         Entity eye=mc.getRenderViewEntity();
         float part=event.getPartialTicks();
         double cx=eye.lastTickPosX+(eye.posX-eye.lastTickPosX)*part,cy=eye.lastTickPosY+(eye.posY-eye.lastTickPosY)*part,cz=eye.lastTickPosZ+(eye.posZ-eye.lastTickPosZ)*part;
-        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);disableTexture2D();OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-        RenderHelper.disableStandardItemLighting();
-        disableLighting();disableCull();enableBlend();enableDepth();alphaFunc(GL11.GL_GREATER,.004f);
-        boolean fog=GL11.glIsEnabled(GL11.GL_FOG);
-        try {
+        try(RenderScope state=new RenderScope(true)) {
+            disableCull();enableBlend();enableDepth();alphaFunc(GL11.GL_GREATER,.004f);
             marks(mc,cx,cy,cz);
             // Solid pieces first, then what blends.
             for(int pass=0;pass<2;pass++)for(Emitter e:EMITTERS)if(!e.alive.isEmpty() && (e.kind.mesh!=null && e.kind.lit)==(pass==0))particles(mc,e,cx,cy,cz);
             lines(mc,dt,cx,cy,cz);
-        } finally {
-            depthMask(true);enableCull();disableBlend();enableTexture2D();shadeModel(GL11.GL_FLAT);
-            blendFunc(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA);alphaFunc(GL11.GL_GREATER,.1f);color(1,1,1,1);
-            if(fog)enableFog();
-            OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);enableTexture2D();OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
         }
     }
 
@@ -344,6 +336,8 @@ public final class UnityParticles {
     private static void particles(Minecraft mc,Emitter e,double cx,double cy,double cz) {
         Kind k=e.kind;
         mc.getTextureManager().bindTexture(k.texture);
+        boolean fog=k.add && GL11.glIsEnabled(GL11.GL_FOG);
+        Vec3d lens=ActiveRenderInfo.projectViewFromEntity(mc.getRenderViewEntity(),mc.getRenderPartialTicks());
         depthMask(k.mesh!=null && k.lit);
         blendFunc(GL11.GL_SRC_ALPHA,k.add?GL11.GL_ONE:GL11.GL_ONE_MINUS_SRC_ALPHA);
         if(k.add)disableFog();
@@ -367,7 +361,8 @@ public final class UnityParticles {
             cr=Math.min(1,cr);cg=Math.min(1,cg);cb=Math.min(1,cb);ca=Math.min(1,ca);
             float c=MathHelper.cos(p.turn),s=MathHelper.sin(p.turn);
             if(k.mesh==null) {
-                size=(float)Math.min(size,cap*Math.sqrt(x*x+y*y+z*z))/2;
+                double dx=p.x-lens.x,dy=p.y-lens.y,dz=p.z-lens.z;
+                size=(float)Math.min(size,cap*Math.sqrt(dx*dx+dy*dy+dz*dz))/2;
                 for(int i=0;i<4;i++) {
                     float u=i==0||i==3?-1:1,v=i<2?-1:1,q=(u*c-v*s)*size,w=(u*s+v*c)*size;
                     b.pos(x+rx*q+ux*w,y+uy*w,z+rz*q+uz*w).tex(u*.5+.5,.5-v*.5).color(cr,cg,cb,ca).endVertex();
@@ -384,7 +379,7 @@ public final class UnityParticles {
             }
         }
         Tessellator.getInstance().draw();
-        if(k.add)enableFog();
+        if(fog)enableFog();
     }
 
     private static void lines(Minecraft mc,float dt,double cx,double cy,double cz) {
